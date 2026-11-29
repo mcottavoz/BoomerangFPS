@@ -87,6 +87,7 @@ namespace BoomerangFPS.Game
         public void EnregistrerKillJoueur()
         {
             if (!partieEnCours) return;
+            if (!Reseau.AAutorite()) return; // les manches sont décidées par le serveur
 
             killsJoueur++;
             Debug.Log($"🎯 Kill ! {killsJoueur}/{killsPourGagner}");
@@ -105,6 +106,7 @@ namespace BoomerangFPS.Game
         public void EnregistrerMortJoueur()
         {
             if (!partieEnCours) return;
+            if (!Reseau.AAutorite()) return; // les manches sont décidées par le serveur
             GagnerManche(false);
         }
 
@@ -202,7 +204,8 @@ namespace BoomerangFPS.Game
                 canvasPause.SetActive(enPause);
 
             // Désactive les scripts de contrôle pendant la pause
-            GameObject player = GameObject.FindWithTag("Player");
+            // Le joueur contrôlé sur ce PC (avec 6 joueurs, FindWithTag renverrait n'importe lequel)
+            GameObject player = JoueurReseau.Local != null ? JoueurReseau.Local.gameObject : GameObject.FindWithTag("Player");
             if (player != null)
             {
                 var look     = player.GetComponent<PlayerLook>();

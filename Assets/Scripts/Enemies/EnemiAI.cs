@@ -68,23 +68,34 @@ namespace BoomerangFPS
 
         private void Start()
         {
+            // Réseau : l'IA ne réfléchit que sur le serveur. Chez les clients, l'ennemi est
+            // déplacé par son NetworkTransform : son NavMeshAgent le contredirait.
+            if (!Network.Reseau.AAutorite())
+            {
+                agent.enabled = false;
+                enabled = false;
+                return;
+            }
+
             TrouverJoueur();
             ChoisirNouveauPointPatrouille();
         }
 
         /// <summary>
-        /// Cherche le joueur. Le joueur est créé par le réseau quelques frames après
-        /// le chargement de la scène : on réessaie régulièrement tant qu'on ne l'a pas.
-        /// (Étape 1.6 : remplacé par "le joueur vivant le plus proche", pour gérer 6 joueurs.)
+        /// Choisit sa cible : le joueur VIVANT le plus proche (il peut y en avoir jusqu'à 6).
+        /// Réévalué toutes les 0,5 s : l'ennemi change de cible si un autre joueur est plus près.
         /// </summary>
         private void TrouverJoueur()
         {
-            GameObject go = GameObject.FindWithTag("Player");
-            if (go != null)
-            {
-                joueur = go.transform;
-                healthJoueur = go.GetComponent<Health>();
-            }
+            Network.JoueurReseau plusProche = Network.JoueurReseau.PlusProche(transform.position);
+            GameObject go = plusProche != null ? plusProche.gameObject : null;
+
+            // Joueur sans composant réseau (scène de test) : ancienne méthode
+            if (go == null && Network.JoueurReseau.Tous.Count == 0)
+                go = GameObject.FindWithTag("Player");
+
+            joueur = go != null ? go.transform : null;
+            healthJoueur = go != null ? go.GetComponent<Health>() : null;
         }
 
         private float timerRechercheJoueur = 0f;
@@ -93,14 +104,11 @@ namespace BoomerangFPS
         {
             if (!health.EstEnVie) return;
 
-            if (joueur == null)
+            timerRechercheJoueur += Time.deltaTime;
+            if (timerRechercheJoueur >= 0.5f)
             {
-                timerRechercheJoueur += Time.deltaTime;
-                if (timerRechercheJoueur >= 0.5f)
-                {
-                    timerRechercheJoueur = 0f;
-                    TrouverJoueur();
-                }
+                timerRechercheJoueur = 0f;
+                TrouverJoueur();
             }
 
             timerAttaque += Time.deltaTime;

@@ -1,5 +1,6 @@
 ﻿using UnityEngine;
 using System.Collections.Generic;
+using BoomerangFPS.Network;
 
 namespace BoomerangFPS.Spells
 {
@@ -27,14 +28,21 @@ namespace BoomerangFPS.Spells
         // Suivi : quel point est occupé par quel livre
         private Dictionary<Transform, GameObject> pointsOccupes = new Dictionary<Transform, GameObject>();
 
-        private void Start()
-        {
-            Debug.Log($"📖 BookSpawner démarré ! Points: {pointsDeSpawn?.Length}");
-            SpawnerLivres();
-        }
+        private bool demarre = false;
 
         private void Update()
         {
+            // Seul le serveur fait apparaître les livres. Dans une scène où l'on choisit
+            // Host/Client à la main, on attend donc que le serveur soit lancé.
+            if (!Reseau.PeutFaireApparaitre) return;
+
+            if (!demarre)
+            {
+                demarre = true;
+                Debug.Log($"📖 BookSpawner démarré ! Points: {pointsDeSpawn?.Length}");
+                SpawnerLivres();
+            }
+
             timerSpawn += Time.deltaTime;
             if (timerSpawn >= delaiSpawn)
             {
@@ -64,7 +72,8 @@ namespace BoomerangFPS.Spells
                 Transform point = ObtenirPointLibre();
                 if (point != null)
                 {
-                    GameObject livre = Instantiate(prefabLivre, point.position, Quaternion.identity);
+                    // Créé chez tous les joueurs (le prefab doit être dans "Spawn Prefabs" du NetworkManager)
+                    GameObject livre = Reseau.Apparaitre(prefabLivre, point.position, Quaternion.identity);
                     pointsOccupes[point] = livre;
                     Debug.Log($"📖 Livre spawné à {point.position}");
                 }

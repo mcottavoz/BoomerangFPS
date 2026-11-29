@@ -30,6 +30,42 @@ namespace BoomerangFPS.Spells
         [Tooltip("Probabilité de tomber sur un spell positif")]
         public float probabilitePositif = 80f;
 
+        // ─────────────────────────────────────────────────────────
+        //  IDENTIFIANTS RÉSEAU
+        //  On ne peut pas envoyer un ScriptableObject sur le réseau : on envoie son numéro.
+        //  Numérotation : les positifs d'abord, puis les négatifs (même ordre sur tous les PC).
+        // ─────────────────────────────────────────────────────────
+
+        /// <summary>Numéro d'un spell dans cette base (-1 s'il n'y est pas).</summary>
+        public int IndexDe(SpellBase spell)
+        {
+            if (spell == null) return -1;
+
+            int n = spellsPositifs != null ? spellsPositifs.Length : 0;
+            for (int i = 0; i < n; i++)
+                if (spellsPositifs[i].spell == spell) return i;
+
+            if (spellsNegatifs != null)
+                for (int i = 0; i < spellsNegatifs.Length; i++)
+                    if (spellsNegatifs[i].spell == spell) return n + i;
+
+            return -1;
+        }
+
+        /// <summary>Spell correspondant à un numéro (null si invalide).</summary>
+        public SpellBase ParIndex(int index)
+        {
+            if (index < 0) return null;
+
+            int n = spellsPositifs != null ? spellsPositifs.Length : 0;
+            if (index < n) return spellsPositifs[index].spell;
+
+            index -= n;
+            if (spellsNegatifs != null && index < spellsNegatifs.Length) return spellsNegatifs[index].spell;
+
+            return null;
+        }
+
         /// <summary>
         /// Retourne un spell aléatoire selon les probabilités définies.
         /// </summary>

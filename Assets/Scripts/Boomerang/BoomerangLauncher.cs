@@ -1,15 +1,23 @@
+using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using BoomerangFPS.Network;
 using BoomerangFPS.Player;
 
 namespace BoomerangFPS.Boomerang
 {
     /// <summary>
     /// Gère le lancer du boomerang ET les spells actifs.
-    /// Les spells sont stockés comme des FLAGS qui s'appliquent à chaque nouveau boomerang lancé.
     /// Tap clic = mêlée. Maintien clic = lancer chargé.
+    /// Les spells sont stockés comme des FLAGS qui s'appliquent à chaque nouveau boomerang lancé.
+    ///
+    /// Réseau, en trois couches :
+    ///  1. INPUT (PC du joueur uniquement) : lit la souris et calcule la direction de visée ;
+    ///  2. DEMANDE : envoie au serveur une [Command] "je lance / je frappe" ;
+    ///  3. LOGIQUE (serveur) : crée le boomerang, applique les spells, inflige les dégâts.
+    /// Les flags des spells n'existent que sur le serveur (c'est lui qui les applique).
     /// </summary>
-    public class BoomerangLauncher : MonoBehaviour
+    public class BoomerangLauncher : NetworkBehaviour
     {
         [Header("=== Configuration du lancer ===")]
         [SerializeField] private GameObject prefabBoomerang;
@@ -30,24 +38,34 @@ namespace BoomerangFPS.Boomerang
 
         [Header("=== Mêlée ===")]
         [SerializeField] private float porteeMelee = 2f;
+        [SerializeField] private float degatsMelee = 25f;
         [SerializeField] private LayerMask layersMelee = ~0;
 
         [Header("=== Cooldown ===")]
         [SerializeField] private float delaiEntreActions = 0.3f;
 
+        [Header("=== Anti-triche (serveur) ===")]
+        [Tooltip("Distance max acceptée entre le joueur et le point de lancer envoyé par son PC")]
+        [SerializeField] private float distanceMaxPointLancer = 3f;
+
         // ─── Input ───
         private InputAction fireAction;
+        private bool abonneInput = false;
 
-        // ─── État interne ───
-        private BoomerangProjectile boomerangEnVol = null;
-        private int boomerangsEnVol = 0;
+        // ─── État local (PC du joueur) ───
         private float derniereAction = -999f;
         private bool appuiEnCours = false;
         private float debutAppui = 0f;
 
-        // ─── SPELLS ACTIFS (persistants) ───
-        // Ces flags sont activés/désactivés par les spells.
-        // Ils s'appliquent à CHAQUE nouveau boomerang lancé.
+        // ─── État serveur ───
+        private BoomerangProjectile boomerangEnVol = null;
+
+        // Nombre de boomerangs en vol, synchronisé : chaque client sait s'il faut afficher
+        // le boomerang dans la main de ce joueur.
+        [SyncVar(hook = nameof(OnBoomerangsEnVolChange))]
+        private int boomerangsEnVol = 0;
+
+        // ─── SPELLS ACTIFS (persistants, serveur) ───
         public bool SpellFeuActif { get; private set; }
         public bool SpellExplosifActif { get; private set; }
         public bool SpellGlaceActif { get; private set; }
@@ -57,7 +75,7 @@ namespace BoomerangFPS.Boomerang
 
         // Données des spells
         private float feuDPS, feuDuree;
-        private GameObject feuPrefab;
+        private GameObject feuPrefab, feuFlammesPrefab;
         private float explosifRayon, explosifDegats;
         private GameObject explosifPrefab;
         private float glaceDuree;
@@ -68,7 +86,7 @@ namespace BoomerangFPS.Boomerang
         // ─── Propriétés publiques ───
         public bool BoomerangEnVol => boomerangsEnVol > 0;
 
-        // Événement déclenché au lancer (utilisé pour les animations)
+        // Événement déclenché au lancer (utilisé pour les animations), sur tous les PC
         public System.Action surLancer;
 
         public float RatioCharge
@@ -82,17 +100,46 @@ namespace BoomerangFPS.Boomerang
             }
         }
 
-        private void Start()
-        {
-            if (InputManager.Instance == null)
-            {
-                Debug.LogError("InputManager introuvable !");
-                return;
-            }
+        // ─────────────────────────────────────────────────────────
+        //  CYCLE DE VIE
+        // ─────────────────────────────────────────────────────────
 
-            fireAction = InputManager.Instance.Actions.Player.Fire;
-            fireAction.started += AuDebutAppui;
-            fireAction.canceled += AuRelacheAppui;
+        private void OnEnable() => MajAbonnementInput();
+
+        private void OnDisable()
+        {
+            appuiEnCours = false;
+            MajAbonnementInput();
+        }
+
+        // Le statut "joueur local" n'est connu qu'ici : on peut alors écouter la souris
+        public override void OnStartLocalPlayer() => MajAbonnementInput();
+
+        private void Start() => MajAbonnementInput();
+
+        /// <summary>
+        /// S'abonne à l'input seulement si ce composant est actif ET que ce joueur est contrôlé ici.
+        /// Réabonné à chaque réactivation (avant : après une pause, le clic ne marchait plus).
+        /// </summary>
+        private void MajAbonnementInput()
+        {
+            bool doitEcouter = isActiveAndEnabled && Reseau.EstControleIci(this);
+
+            if (doitEcouter && fireAction == null && InputManager.Instance != null)
+                fireAction = InputManager.Instance.Actions.Player.Fire;
+
+            if (doitEcouter && !abonneInput && fireAction != null)
+            {
+                fireAction.started += AuDebutAppui;
+                fireAction.canceled += AuRelacheAppui;
+                abonneInput = true;
+            }
+            else if (!doitEcouter && abonneInput)
+            {
+                fireAction.started -= AuDebutAppui;
+                fireAction.canceled -= AuRelacheAppui;
+                abonneInput = false;
+            }
         }
 
         private void Update()
@@ -101,17 +148,8 @@ namespace BoomerangFPS.Boomerang
                 animateurVisuel.MajCharge(RatioCharge);
         }
 
-        private void OnDisable()
-        {
-            if (fireAction != null)
-            {
-                fireAction.started -= AuDebutAppui;
-                fireAction.canceled -= AuRelacheAppui;
-            }
-        }
-
         // ─────────────────────────────────────────────────────────
-        //  INPUT (inchangé)
+        //  1. INPUT (PC du joueur)
         // ─────────────────────────────────────────────────────────
 
         private void AuDebutAppui(InputAction.CallbackContext ctx)
@@ -130,7 +168,7 @@ namespace BoomerangFPS.Boomerang
             if (dureeAppui < seuilTapVsCharge)
             {
                 appuiEnCours = false;
-                CoupDeMelee();
+                DemanderMelee();
             }
             else
             {
@@ -143,22 +181,96 @@ namespace BoomerangFPS.Boomerang
 
                 float ratio = RatioCharge;
                 appuiEnCours = false;
-                LancerBoomerang(ratio);
+                DemanderLancer(ratio);
             }
 
             derniereAction = Time.time;
         }
 
         // ─────────────────────────────────────────────────────────
-        //  COUP DE MÊLÉE (inchangé)
+        //  2. DEMANDES AU SERVEUR
         // ─────────────────────────────────────────────────────────
 
-        private void CoupDeMelee()
+        private void DemanderMelee()
         {
-            if (animateurVisuel != null) animateurVisuel.JouerSwing();
+            if (pointDeLancement == null) return;
+
+            // Retour visuel immédiat chez le joueur, sans attendre le serveur
+            JouerAnimationSwing();
 
             Vector3 origine = pointDeLancement.position;
             Vector3 direction = pointDeLancement.forward;
+
+            if (Reseau.EnLigne) CmdMelee(origine, direction);
+            else ExecuterMelee(origine, direction);
+        }
+
+        private void DemanderLancer(float ratioCharge)
+        {
+            if (prefabBoomerang == null || pointDeLancement == null) return;
+
+            JouerAnimationLancer();
+
+            // La visée (rotation de la caméra) n'existe que sur ce PC : on l'envoie au serveur
+            Vector3 position = pointDeLancement.position
+                             + pointDeLancement.right * offsetLancement.x
+                             + pointDeLancement.up * offsetLancement.y
+                             + pointDeLancement.forward * offsetLancement.z;
+            Vector3 direction = pointDeLancement.forward;
+
+            if (Reseau.EnLigne) CmdLancer(position, direction, ratioCharge);
+            else ExecuterLancer(position, direction, ratioCharge);
+        }
+
+        // Concept Mirror : une [Command] est appelée par le client propriétaire et s'exécute sur le SERVEUR.
+        [Command]
+        private void CmdMelee(Vector3 origine, Vector3 direction)
+        {
+            ExecuterMelee(origine, direction);
+            RpcAnimationSwing();
+        }
+
+        [Command]
+        private void CmdLancer(Vector3 position, Vector3 direction, float ratioCharge)
+        {
+            if (ExecuterLancer(position, direction, ratioCharge))
+                RpcAnimationLancer();
+        }
+
+        // includeOwner = false : le propriétaire a déjà joué l'animation lui-même
+        [ClientRpc(includeOwner = false)]
+        private void RpcAnimationSwing() => JouerAnimationSwing();
+
+        [ClientRpc(includeOwner = false)]
+        private void RpcAnimationLancer() => JouerAnimationLancer();
+
+        private void JouerAnimationSwing()
+        {
+            if (animateurVisuel != null) animateurVisuel.JouerSwing();
+        }
+
+        private void JouerAnimationLancer()
+        {
+            PersonnageVisuelAnimator anim = GetComponentInChildren<PersonnageVisuelAnimator>();
+            if (anim != null) anim.JouerLancer();
+            surLancer?.Invoke();
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  3. LOGIQUE (serveur)
+        // ─────────────────────────────────────────────────────────
+
+        /// <summary>Le serveur refuse un point de lancer trop loin du joueur (client modifié).</summary>
+        private Vector3 ValiderPoint(Vector3 point)
+        {
+            if (Vector3.Distance(point, transform.position) <= distanceMaxPointLancer) return point;
+            return pointDeLancement != null ? pointDeLancement.position : transform.position + Vector3.up * 1.5f;
+        }
+
+        private void ExecuterMelee(Vector3 origine, Vector3 direction)
+        {
+            origine = ValiderPoint(origine);
+            direction = direction.sqrMagnitude > 0.001f ? direction.normalized : transform.forward;
             Debug.DrawRay(origine, direction * porteeMelee, Color.red, 0.5f);
 
             if (Physics.Raycast(origine, direction, out RaycastHit hit, porteeMelee, layersMelee))
@@ -166,49 +278,35 @@ namespace BoomerangFPS.Boomerang
                 IDamageable cible = hit.collider.GetComponent<IDamageable>();
                 if (cible != null && cible.EstEnVie && hit.collider.gameObject != gameObject
                     && !hit.collider.transform.IsChildOf(transform))
-                    cible.RecevoirDegats(25f, gameObject);
+                    cible.RecevoirDegats(degatsMelee, gameObject);
             }
         }
 
-        // ─────────────────────────────────────────────────────────
-        //  LANCER (APPLIQUE LES SPELLS)
-        // ─────────────────────────────────────────────────────────
-
-        private void LancerBoomerang(float ratioCharge)
+        /// <returns>Vrai si le boomerang a bien été lancé.</returns>
+        private bool ExecuterLancer(Vector3 position, Vector3 direction, float ratioCharge)
         {
-            if (prefabBoomerang == null || pointDeLancement == null) return;
+            if (prefabBoomerang == null) return false;
+            if (BoomerangEnVol) return false; // déjà en vol : le serveur a le dernier mot
 
-            // Déclenche l'animation du personnage
-            PersonnageVisuelAnimator anim = GetComponentInChildren<PersonnageVisuelAnimator>();
-            if (anim != null) anim.JouerLancer();
-
-            surLancer?.Invoke();
+            position = ValiderPoint(position);
+            direction = direction.sqrMagnitude > 0.001f ? direction.normalized : transform.forward;
+            ratioCharge = Mathf.Clamp01(ratioCharge);
 
             float multiplicateurForce = Mathf.Lerp(forceMin, forceMax, ratioCharge);
 
-            // Calcule direction (inversée si spell d'inversion actif)
-            Vector3 directionBase = ProchainLancerInverse
-                ? -pointDeLancement.forward
-                : pointDeLancement.forward;
+            // Direction inversée si le spell d'inversion est actif
+            if (ProchainLancerInverse) direction = -direction;
             ProchainLancerInverse = false; // consomme le one-shot
 
-            Vector3 positionSpawn = pointDeLancement.position
-                                  + pointDeLancement.right * offsetLancement.x
-                                  + pointDeLancement.up * offsetLancement.y
-                                  + pointDeLancement.forward * offsetLancement.z;
-
             // Spawn UN SEUL boomerang principal (il se divisera lui-même à la distance max si multi actif)
-            SpawnerUnBoomerang(positionSpawn, directionBase, multiplicateurForce, true);
-
-            // Cache le visuel en main
-            if (boomerangEnMainVisuel != null) boomerangEnMainVisuel.SetActive(false);
-            if (animateurVisuel != null) animateurVisuel.ResetVisuel();
+            SpawnerUnBoomerang(position, direction, multiplicateurForce, true);
 
             Debug.Log($"🪃 Lancer (charge {ratioCharge:P0}, multi={SpellMultiActif}, feu={SpellFeuActif}, explosif={SpellExplosifActif})");
+            return true;
         }
 
         /// <summary>
-        /// Spawn UN boomerang et lui applique tous les spells actifs.
+        /// Spawn UN boomerang, lui applique tous les spells actifs, puis le fait apparaître chez tous.
         /// </summary>
         private void SpawnerUnBoomerang(Vector3 position, Vector3 direction, float force, bool estPrincipal)
         {
@@ -223,7 +321,7 @@ namespace BoomerangFPS.Boomerang
 
             // Configure les spells AVANT de lancer
             if (SpellFeuActif)
-                proj.ActiverModeFeu(feuDPS, feuDuree, feuPrefab);
+                proj.ActiverModeFeu(feuDPS, feuDuree, feuPrefab, feuFlammesPrefab);
 
             if (SpellExplosifActif)
                 proj.ActiverModeExplosif(explosifRayon, explosifDegats, explosifPrefab);
@@ -234,11 +332,10 @@ namespace BoomerangFPS.Boomerang
             if (SpellChaotiqueActif)
                 proj.ActiverChaotique();
 
-            // 🆕 Mode multi : le boomerang principal se divisera à la distance max
+            // Mode multi : le boomerang principal se divisera à la distance max
             if (estPrincipal && SpellMultiActif)
                 proj.ActiverModeMulti(multiNombre, multiAngle, prefabBoomerang);
 
-            // Lance le boomerang
             proj.Lancer(
                 lanceur: transform,
                 position: position,
@@ -247,40 +344,59 @@ namespace BoomerangFPS.Boomerang
                 callbackRecuperation: estPrincipal ? AuBoomerangRecupere : AuBoomerangSecondaireRecupere
             );
 
-            // Garde une référence au boomerang principal, compte tous les boomerangs
+            // Les SyncVars du boomerang sont remplies : on peut l'envoyer aux clients
+            Reseau.Publier(go);
+
             boomerangsEnVol++;
             if (estPrincipal)
                 boomerangEnVol = proj;
+
+            MajVisuelEnMain();
         }
 
         private void AuBoomerangRecupere()
         {
             boomerangEnVol = null;
             boomerangsEnVol = Mathf.Max(0, boomerangsEnVol - 1);
-
-            if (boomerangsEnVol == 0)
-            {
-                if (boomerangEnMainVisuel != null) boomerangEnMainVisuel.SetActive(true);
-                if (animateurVisuel != null) animateurVisuel.ResetVisuel();
-            }
+            MajVisuelEnMain();
         }
 
         private void AuBoomerangSecondaireRecupere()
         {
             boomerangsEnVol = Mathf.Max(0, boomerangsEnVol - 1);
+            MajVisuelEnMain();
         }
 
         // ─────────────────────────────────────────────────────────
-        //  API PUBLIQUE POUR LES SPELLS
+        //  BOOMERANG EN MAIN (tous les PC)
+        // ─────────────────────────────────────────────────────────
+
+        private void OnBoomerangsEnVolChange(int ancien, int nouveau) => MajVisuelEnMain();
+
+        public override void OnStartClient() => MajVisuelEnMain();
+
+        private void MajVisuelEnMain()
+        {
+            bool enMain = boomerangsEnVol == 0;
+            if (boomerangEnMainVisuel != null && boomerangEnMainVisuel.activeSelf != enMain)
+            {
+                boomerangEnMainVisuel.SetActive(enMain);
+                if (animateurVisuel != null) animateurVisuel.ResetVisuel();
+            }
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  API PUBLIQUE POUR LES SPELLS (serveur)
         // ─────────────────────────────────────────────────────────
 
         /// <summary>Active le mode feu sur les futurs boomerangs.</summary>
-        public void ActiverModeFeu(float dps, float duree, GameObject prefab)
+        public void ActiverModeFeu(float dps, float duree, GameObject prefabPatch, GameObject prefabFlammes = null)
         {
             SpellFeuActif = true;
             feuDPS = dps;
             feuDuree = duree;
-            feuPrefab = prefab;
+            feuPrefab = prefabPatch;
+            feuFlammesPrefab = prefabFlammes;
             Debug.Log("🔥 Mode FEU activé sur les futurs boomerangs !");
         }
 
@@ -341,6 +457,7 @@ namespace BoomerangFPS.Boomerang
         {
             SpellFeuActif = false;
             feuPrefab = null;
+            feuFlammesPrefab = null;
         }
 
         /// <summary>Désactive le mode glace.</summary>

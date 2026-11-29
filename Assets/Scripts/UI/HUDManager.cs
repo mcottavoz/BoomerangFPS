@@ -82,7 +82,8 @@ namespace BoomerangFPS.UI
 
             if (healthJoueur != null)
             {
-                healthJoueur.surDegats.AddListener(MajBarreVie);
+                // surPvModifie couvre aussi les soins et la réapparition (pas seulement les dégâts)
+                healthJoueur.surPvModifie += MajBarreVie;
                 healthJoueur.surMort.AddListener(SurMortJoueur);
             }
 
@@ -100,7 +101,7 @@ namespace BoomerangFPS.UI
 
             if (healthJoueur != null)
             {
-                healthJoueur.surDegats.RemoveListener(MajBarreVie);
+                healthJoueur.surPvModifie -= MajBarreVie;
                 healthJoueur.surMort.RemoveListener(SurMortJoueur);
             }
 
@@ -125,6 +126,13 @@ namespace BoomerangFPS.UI
         {
             if (healthJoueur == null) return;
 
+            // Réapparition : le HUD, caché à la mort, revient
+            if (masqueParMort && pvRestants > 0f)
+            {
+                masqueParMort = false;
+                gameObject.SetActive(true);
+            }
+
             float ratio = healthJoueur.RatioPv;
 
             // Met à jour le fill
@@ -148,9 +156,12 @@ namespace BoomerangFPS.UI
             }
         }
 
+        private bool masqueParMort = false;
+
         private void SurMortJoueur()
         {
             // Cache le HUD à la mort
+            masqueParMort = true;
             gameObject.SetActive(false);
         }
 

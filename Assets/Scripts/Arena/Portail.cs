@@ -29,6 +29,12 @@ namespace BoomerangFPS.Arena
             // Téléporte les joueurs et les boomerangs
             if (other.CompareTag("Player") || other.GetComponent<BoomerangFPS.Boomerang.BoomerangProjectile>() != null)
             {
+                // Réseau : un joueur n'est téléporté que sur le PC qui le contrôle (c'est lui qui
+                // envoie sa position aux autres). Un boomerang n'est déplacé que par le serveur.
+                var joueur = other.GetComponent<BoomerangFPS.Network.JoueurReseau>();
+                if (joueur != null && !BoomerangFPS.Network.Reseau.EstControleIci(joueur)) return;
+                if (joueur == null && !BoomerangFPS.Network.Reseau.AAutorite()) return;
+
                 // Téléporte à la position du portail de sortie
                 CharacterController cc = other.GetComponent<CharacterController>();
 

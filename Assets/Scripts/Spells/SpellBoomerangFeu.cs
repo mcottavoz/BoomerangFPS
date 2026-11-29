@@ -21,7 +21,8 @@ namespace BoomerangFPS.Spells
             BoomerangLauncher launcher = joueur.GetComponent<BoomerangLauncher>();
             if (launcher != null)
             {
-                launcher.ActiverModeFeu(degatsParSeconde, dureeBrulure, prefabPatchFeu);
+                // prefabFlammes était ignoré avant : il est maintenant attaché au boomerang en vol
+                launcher.ActiverModeFeu(degatsParSeconde, dureeBrulure, prefabPatchFeu, prefabFlammes);
                 Debug.Log("🔥 Boomerang enflammé activé !");
             }
         }

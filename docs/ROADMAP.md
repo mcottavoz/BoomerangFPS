@@ -10,19 +10,64 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 | Phase | État |
 |---|---|
 | 0. Sécurité | Presque fini (reste le rangement des dossiers, fait au fil de la Phase 1) |
-| 1. Base unifiée | En cours : 1.1 codée, à appliquer et tester dans Unity |
+| 1. Base unifiée | Étapes 1.1 à 1.6 codées (compilent sans erreur), **pas encore testées dans Unity** |
 | 2 à 7 | À faire |
 
-### Étape 1.1, détail
-Code écrit (compile sans erreur) :
-- `Network/NetworkManagerBoomerang.cs` : lance un host tout seul au démarrage, sans ouvrir de port en solo (`NetworkServer.listen = false`), et l'arrête quand la scène se décharge.
-- `Network/JoueurReseau.cs` : sur le prefab Player, prévient le jeu quand le joueur local apparaît (`JoueurReseau.Local`, `SurJoueurLocalPret`).
-- `Network/LiaisonJoueurLocal.cs` : relie le HUD, l'écran de mort et le bouton Recommencer au joueur quand il apparaît.
-- `Network/ChargementScene.cs` : arrête le host avant chaque changement de scène (utilisé par `GameManager` et `PlayerDeath`).
-- `HUDManager.LierJoueur()`, `PlayerDeath.DefinirCanvasMort()` ; `EnemyAI`, `EnemyController` et `HealthBar` retrouvent le joueur ou la caméra s'ils apparaissent après eux.
-- `Editor/Etape11ConfigurerHote.cs` : menu **BoomerangFPS → Étape 1.1** qui modifie `MainScene` et `Player.prefab`.
+### Phase 1 : à faire dans Unity
+1. Menu **BoomerangFPS → Phase 1 : tout configurer (étapes 1.1 à 1.6)**. On peut le relancer sans risque.
+2. Tester le solo dans `MainScene` (critère : il se joue comme avant).
+3. Tester à 2 dans `MultiScene` : Build And Run en Client, éditeur en Host.
+4. Si tout va bien : supprimer `Scripts/Multi/`, `PlayerMulti.prefab`, `BoomerangMulti.prefab`, et le menu Étape 1.1.
 
-Reste : lancer le menu dans Unity, puis tester (critère : le solo se joue exactement comme avant).
+### Phase 1, détail
+**1.1 Solo = host local**
+- `NetworkManagerBoomerang` démarre un host tout seul, sans ouvrir de port en solo (`NetworkServer.listen = false`). Il démarre avant les autres scripts (`DefaultExecutionOrder(-1000)`) et s'arrête quand la scène se décharge.
+- Le Player n'est plus dans la scène : le NetworkManager le crée sur `SpawnJoueur`.
+- `JoueurReseau` (sur le Player) : `JoueurReseau.Local`, la liste `Tous`, l'événement `SurJoueurLocalPret`, et `PlusProche()`.
+- `LiaisonJoueurLocal` relie le HUD, l'écran de mort et le bouton Recommencer au joueur dès qu'il apparaît.
+- `ChargementScene` arrête le host avant chaque changement de scène.
+
+**1.2 Vie en réseau**
+- `Health` est un `NetworkBehaviour` : les PV sont une `[SyncVar]`, et seul le serveur les modifie. Les événements (`surDegats`, `surMort`, et le nouveau `surPvModifie`) se déclenchent sur tous les PC.
+- `PlayerDeath` : s'il y a un `GameManager` (solo), la manche est perdue comme avant. Sinon (multi), le joueur réapparaît après 3 s sur un point d'apparition.
+- Le `GameManager` ne décide des manches que sur le serveur.
+
+**1.3 Mouvement et caméra**
+- Le Player reçoit un `NetworkTransform` réglé **client → serveur** : le PC du joueur envoie sa position.
+- Sur les joueurs distants, `JoueurReseau` coupe le mouvement, la visée, la caméra et l'AudioListener.
+- `InputManager` se crée tout seul et ne vit plus sur le Player : sur le Player, son doublon détruisait le 2e joueur.
+- `PlayerMovement.Ralentir()` gère la lenteur et le gel. Le serveur décide, puis le propriétaire l'applique (`TargetRpc`).
+- L'animation de course calcule la vitesse à partir du déplacement réel, pour qu'elle marche aussi sur les joueurs distants.
+- Les portails ne téléportent un joueur que sur le PC qui le contrôle.
+
+**1.4 Boomerang**
+- `BoomerangLauncher` fonctionne en trois couches : l'input chez le joueur, une `[Command]` vers le serveur, puis la logique sur le serveur. Le serveur vérifie le point de lancer.
+- `BoomerangProjectile` ne tourne que sur le serveur. Chez les clients, c'est une simple image : pas de physique, pas de collider. Une SyncVar donne la couleur de la traînée.
+- Le boomerang en main est synchronisé (SyncVar `boomerangsEnVol`), et les animations des autres joueurs passent par des `ClientRpc`.
+- `EffetsReseau` : le serveur envoie « joue l'effet n°X », et chaque PC le crée (explosion, rebond, ramassage, flammes).
+- Bug corrigé : après une pause, le clic ne lançait plus le boomerang (l'input n'était jamais réabonné).
+
+**1.5 Spells, livres, patches au sol**
+- `BookSpawner` ne tourne que sur le serveur. Les livres sont des objets réseau, cachés par SyncVar au lieu d'être désactivés.
+- `SpellManager` : la liste des spells est recopiée chez les clients sous forme de numéros (`SyncList`, avec `SpellDatabase.IndexDe` et `ParIndex`).
+- Les patches au sol sont des objets réseau, et leurs effets ne sont calculés que par le serveur.
+- Les 5 bugs sont corrigés :
+  1. Multi utilise l'angle du spell au lieu de 45° en dur.
+  2. Feu + Glace laisse maintenant les deux patches.
+  3. La glace gèle aussi les joueurs.
+  4. Les flammes s'affichent sur le boomerang Feu.
+  5. L'explosion ne touche qu'une fois chaque cible.
+- Le gel d'un ennemi ne reste plus bloqué si le boomerang disparaît avant la fin.
+
+**1.6 IA**
+- `EnemyAI` et `EnemyController` ne tournent que sur le serveur. Ils visent le joueur vivant le plus proche, réévalué toutes les 0,5 s. Chez les clients, l'ennemi est déplacé par son `NetworkTransform`.
+- `MultiScene` est convertie : nouveau Player, boutons Host/Client, 6 points d'apparition, et un mini-HUD de test (`HUDDebugReseau`).
+
+**Points à surveiller pendant les tests**
+- `MainScene` ne contient actuellement **aucun ennemi** : `Ennemi.prefab` n'y est pas posé. Pour tester l'IA, glisser des `Ennemi` dans la scène.
+- **En multi** : vérifier que le serveur détecte bien un joueur distant qui entre dans un trigger (livre, zone mortelle, patch). Sinon, ajouter un Rigidbody kinématique au Player.
+- **Le bouclier** (`BouclierActif`) n'a de visuel que sur le serveur.
+- **La pause** met `Time.timeScale` à 0, ce qui n'est pas adapté au multi (Phase 2).
 
 ### Phase 0, détail
 - [x] `git init`, `.gitignore` et `.gitattributes` Unity, premier commit `9899749`

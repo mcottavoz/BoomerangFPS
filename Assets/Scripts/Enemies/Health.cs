@@ -1,27 +1,38 @@
+using System;
+using Mirror;
 using UnityEngine;
 using UnityEngine.Events;
+using BoomerangFPS.Network;
 
 namespace BoomerangFPS
 {
     /// <summary>
-    /// Gère les points de vie d'un personnage (ennemi ou joueur).
-    /// Implémente IDamageable pour être compatible avec tout système de dégâts.
+    /// Gère les points de vie d'un personnage (ennemi ou joueur), synchronisés en réseau.
+    ///
+    /// Concept Mirror : seul le SERVEUR modifie les PV (autorité serveur, pas de triche possible).
+    /// La valeur est une [SyncVar] : Mirror l'envoie automatiquement à tous les clients,
+    /// et le "hook" OnPvChange est appelé chez eux pour déclencher les mêmes événements.
+    /// En solo (host), serveur et client sont le même programme : tout se passe localement.
     /// </summary>
-    public class Health : MonoBehaviour, IDamageable
+    public class Health : NetworkBehaviour, IDamageable
     {
         [Header("=== Points de vie ===")]
         [Tooltip("Points de vie maximum")]
         [SerializeField] private float pvMax = 100f;
 
         [Tooltip("Points de vie actuels (modifiable dans l'Inspector pour tester)")]
+        [SyncVar(hook = nameof(OnPvChange))]
         [SerializeField] private float pvActuels;
 
         [Header("=== Événements ===")]
-        [Tooltip("Déclenché quand cet objet reçoit des dégâts")]
+        [Tooltip("Déclenché quand cet objet reçoit des dégâts (sur le serveur ET les clients)")]
         public UnityEvent<float> surDegats;
 
-        [Tooltip("Déclenché quand cet objet meurt")]
+        [Tooltip("Déclenché quand cet objet meurt (sur le serveur ET les clients)")]
         public UnityEvent surMort;
+
+        /// <summary>Déclenché à chaque changement de PV : dégâts, soin, réapparition. Paramètre : PV actuels.</summary>
+        public event Action<float> surPvModifie;
 
         [Header("=== Debug ===")]
         [Tooltip("Affiche les dégâts reçus dans la console")]
@@ -40,55 +51,88 @@ namespace BoomerangFPS
 
         private void OnEnable()
         {
-            // Réinitialise les PV à chaque activation (ex : respawn)
+            // Réinitialise les PV à chaque activation (ex : réapparition d'un ennemi).
+            // Seul celui qui a l'autorité le fait : sur un client, la valeur vient du serveur.
+            if (Reseau.AAutorite(this))
+                pvActuels = pvMax;
+        }
+
+        public override void OnStartServer()
+        {
             pvActuels = pvMax;
         }
 
         /// <summary>
-        /// Implémentation de IDamageable.
-        /// Retire les dégâts et déclenche les événements appropriés.
+        /// Implémentation de IDamageable. N'a d'effet que sur le serveur :
+        /// sur un client, l'appel est ignoré (le serveur fait le même calcul de son côté).
         /// </summary>
         public void RecevoirDegats(float degats, GameObject source)
         {
+            if (!Reseau.AAutorite(this)) return;
             if (!EstEnVie) return;
 
-            // Retire les dégâts
+            float ancien = pvActuels;
             pvActuels = Mathf.Max(0f, pvActuels - degats);
 
             if (debugDegats)
             {
-                Debug.Log($"💥 {gameObject.name} reçoit {degats} dégâts de {source?.name ?? "inconnu"} → {pvActuels}/{pvMax} PV");
+                Debug.Log($"💥 {gameObject.name} reçoit {degats:0.#} dégâts de {(source != null ? source.name : "inconnu")} → {pvActuels:0.#}/{pvMax} PV");
             }
 
-            // Déclenche l'événement dégâts (utile pour une barre de vie, des effets...)
-            surDegats?.Invoke(pvActuels);
-
-            // Déclenche la mort si PV à 0
-            if (!EstEnVie)
-            {
-                Mourir();
-            }
+            NotifierChangement(ancien, pvActuels);
         }
 
-        /// <summary>
-        /// Soigne cet objet d'un certain montant.
-        /// </summary>
+        /// <summary>Soigne cet objet d'un certain montant (serveur uniquement).</summary>
         public void Soigner(float montant)
         {
+            if (!Reseau.AAutorite(this)) return;
             if (!EstEnVie) return;
+
+            float ancien = pvActuels;
             pvActuels = Mathf.Min(pvMax, pvActuels + montant);
+            NotifierChangement(ancien, pvActuels);
         }
 
-        /// <summary>
-        /// Déclenche la mort.
-        /// </summary>
+        /// <summary>Remet les PV au maximum, même si l'objet est mort (serveur uniquement, pour la réapparition).</summary>
+        public void Reinitialiser()
+        {
+            if (!Reseau.AAutorite(this)) return;
+
+            float ancien = pvActuels;
+            pvActuels = pvMax;
+            NotifierChangement(ancien, pvActuels);
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  NOTIFICATIONS
+        // ─────────────────────────────────────────────────────────
+
+        // Hook de la SyncVar : appelé quand la valeur change (chez les clients, et aussi sur le host).
+        // Celui qui a l'autorité a déjà déclenché les événements dans RecevoirDegats/Soigner.
+        private void OnPvChange(float ancien, float nouveau)
+        {
+            if (Reseau.AAutorite(this)) return;
+            NotifierChangement(ancien, nouveau);
+        }
+
+        private void NotifierChangement(float ancien, float nouveau)
+        {
+            surPvModifie?.Invoke(nouveau);
+
+            if (nouveau < ancien)
+                surDegats?.Invoke(nouveau);
+
+            if (ancien > 0f && nouveau <= 0f)
+                Mourir();
+        }
+
         private void Mourir()
         {
             Debug.Log($"💀 {gameObject.name} est mort !");
             surMort?.Invoke();
 
-            // Ne désactive PAS si c'est le joueur (la caméra est enfant du Player !)
-            // La désactivation des contrôles est gérée par PlayerDeath.cs
+            // Ne désactive PAS le joueur (la caméra est enfant du Player !)
+            // La mort du joueur est gérée par PlayerDeath.cs
             if (!CompareTag("Player"))
             {
                 gameObject.SetActive(false);

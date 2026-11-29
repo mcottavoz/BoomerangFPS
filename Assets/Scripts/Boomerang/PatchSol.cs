@@ -1,12 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.AI;
+using BoomerangFPS.Network;
 
 namespace BoomerangFPS.Boomerang
 {
     /// <summary>
     /// Patch au sol laissé par le boomerang (feu ou glace).
-    /// Reste un certain temps et affecte les ennemis qui le touchent.
+    /// Reste un certain temps et affecte ce qui le touche (sauf son lanceur).
+    ///
+    /// Réseau : le patch est un objet réseau (visible chez tous), mais ses effets
+    /// (dégâts, gel) ne sont calculés que par le serveur.
     /// </summary>
     public class PatchSol : MonoBehaviour
     {
@@ -24,10 +27,12 @@ namespace BoomerangFPS.Boomerang
         [Tooltip("Durée du gel (pour la glace)")]
         [SerializeField] private float dureeGel = 1.5f;
 
-        // === État interne ===
+        // === État interne (serveur) ===
         private GameObject proprietaire;
         private float tempsCreation;
-        private HashSet<NavMeshAgent> agentsGeles = new HashSet<NavMeshAgent>();
+
+        // Prochain moment où chaque cible pourra être regelée (évite de geler à chaque frame)
+        private readonly Dictionary<GameObject, float> prochainGel = new Dictionary<GameObject, float>();
 
         public TypePatch Type => type;
 
@@ -37,12 +42,15 @@ namespace BoomerangFPS.Boomerang
             proprietaire = lanceur;
             tempsCreation = Time.time;
 
-            // Auto-destruction après la durée de vie
+            // Auto-destruction après la durée de vie.
+            // Sur le serveur, Mirror retire aussi automatiquement l'objet chez les clients.
             Destroy(gameObject, dureeVie);
         }
 
         private void OnTriggerStay(Collider other)
         {
+            if (!Reseau.AAutorite()) return;
+
             // Ignore le lanceur
             if (other.gameObject == proprietaire) return;
 
@@ -57,22 +65,11 @@ namespace BoomerangFPS.Boomerang
             }
             else if (type == TypePatch.Glace)
             {
-                // Gèle l'ennemi
-                NavMeshAgent agent = other.GetComponent<NavMeshAgent>();
-                if (agent != null && !agentsGeles.Contains(agent))
-                {
-                    agentsGeles.Add(agent);
-                    StartCoroutine(GelerAgent(agent));
-                }
+                // Gèle la cible (ennemi OU joueur), une fois par durée de gel
+                if (prochainGel.TryGetValue(other.gameObject, out float t) && Time.time < t) return;
+                prochainGel[other.gameObject] = Time.time + dureeGel;
+                BoomerangProjectile.GelerCible(other.gameObject, dureeGel);
             }
-        }
-
-        private System.Collections.IEnumerator GelerAgent(NavMeshAgent agent)
-        {
-            agent.isStopped = true;
-            yield return new WaitForSeconds(dureeGel);
-            if (agent != null) agent.isStopped = false;
-            agentsGeles.Remove(agent);
         }
     }
 }

@@ -49,12 +49,26 @@ namespace BoomerangFPS.Player
             if (corps != null) posCorpsInit = corps.localPosition;
         }
 
+        // Position de la frame précédente : la vitesse est mesurée par le déplacement réel,
+        // ce qui marche aussi pour les joueurs distants (déplacés par le réseau, pas par leur CharacterController)
+        private Vector3 positionPrecedente;
+        private bool positionInitialisee = false;
+
         private void Update()
         {
-            if (characterController == null) return;
+            Transform racine = characterController != null ? characterController.transform : transform.root;
+
+            if (!positionInitialisee)
+            {
+                positionPrecedente = racine.position;
+                positionInitialisee = true;
+            }
 
             // Vitesse horizontale du joueur
-            Vector3 vitesseHoriz = characterController.velocity;
+            Vector3 vitesseHoriz = Time.deltaTime > 0f
+                ? (racine.position - positionPrecedente) / Time.deltaTime
+                : Vector3.zero;
+            positionPrecedente = racine.position;
             vitesseHoriz.y = 0f;
             float vitesse = vitesseHoriz.magnitude;
 

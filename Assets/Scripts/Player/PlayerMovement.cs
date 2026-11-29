@@ -58,6 +58,24 @@ namespace BoomerangFPS.Player
         private float dernierAppuiSaut = -999f;        // pour le Jump Buffer
         private bool estAuSol = false;
 
+        // === Ralentissement (lenteur, gel) ===
+        private float multiplicateurRalenti = 1f;
+        private float finRalentissement = -1f;
+
+        /// <summary>Multiplicateur de vitesse actuel (1 = normal, 0 = gelé).</summary>
+        public float MultiplicateurVitesse => Time.time < finRalentissement ? multiplicateurRalenti : 1f;
+
+        /// <summary>
+        /// Ralentit le joueur pendant une durée (0 = gelé sur place).
+        /// Si plusieurs effets se cumulent, on garde le plus fort, jusqu'à la fin du plus long.
+        /// </summary>
+        public void Ralentir(float multiplicateur, float duree)
+        {
+            bool dejaRalenti = Time.time < finRalentissement;
+            multiplicateurRalenti = dejaRalenti ? Mathf.Min(multiplicateurRalenti, multiplicateur) : multiplicateur;
+            finRalentissement = Mathf.Max(finRalentissement, Time.time + duree);
+        }
+
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();
@@ -106,7 +124,7 @@ namespace BoomerangFPS.Player
         {
             Vector2 input = moveAction.ReadValue<Vector2>();
             Vector3 direction = transform.right * input.x + transform.forward * input.y;
-            characterController.Move(direction * vitesseMarche * Time.deltaTime);
+            characterController.Move(direction * vitesseMarche * MultiplicateurVitesse * Time.deltaTime);
         }
 
         /// <summary>

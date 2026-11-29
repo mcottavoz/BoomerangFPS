@@ -41,29 +41,52 @@ namespace BoomerangFPS.EditorTools
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
             Scene scene = EditorSceneManager.OpenScene(CheminScene, OpenSceneMode.Single);
-            GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(CheminPrefab);
-            if (prefabAsset == null)
-            {
-                Erreur($"Prefab introuvable : {CheminPrefab}");
-                return;
-            }
-
-            if (TousLesComposants<NetworkManager>(scene).Count > 0)
+            if (EstDejaFaite(scene))
             {
                 EditorUtility.DisplayDialog("Étape 1.1",
                     "MainScene contient déjà un NetworkManager : l'étape a déjà été faite.", "OK");
                 return;
             }
 
-            GameObject joueur = TrouverInstanceJoueur(scene, prefabAsset);
-            if (joueur == null)
+            var rapport = new StringBuilder();
+            var avertissements = new List<string>();
+            if (!Appliquer(scene, rapport, avertissements))
             {
-                Erreur("Aucune instance de Player.prefab trouvée dans MainScene.");
+                Erreur(string.Join("\n", avertissements));
                 return;
             }
 
-            var rapport = new StringBuilder();
-            var avertissements = new List<string>();
+            string texte = "Étape 1.1 terminée.\n\n" + rapport;
+            if (avertissements.Count > 0)
+                texte += "\nÀ vérifier :\n• " + string.Join("\n• ", avertissements);
+
+            Debug.Log(texte);
+            foreach (string a in avertissements) Debug.LogWarning("[Étape 1.1] " + a);
+            EditorUtility.DisplayDialog("Étape 1.1", texte + "\n\nLance Play pour tester.", "OK");
+        }
+
+        /// <summary>L'étape a-t-elle déjà été appliquée à cette scène ?</summary>
+        public static bool EstDejaFaite(Scene scene) => TousLesComposants<NetworkManager>(scene).Count > 0;
+
+        /// <summary>
+        /// Applique l'étape 1.1 à MainScene (déjà ouverte). Utilisé aussi par l'outil "Phase 1".
+        /// </summary>
+        /// <returns>Faux en cas d'erreur bloquante (expliquée dans avertissements).</returns>
+        public static bool Appliquer(Scene scene, StringBuilder rapport, List<string> avertissements)
+        {
+            GameObject prefabAsset = AssetDatabase.LoadAssetAtPath<GameObject>(CheminPrefab);
+            if (prefabAsset == null)
+            {
+                avertissements.Add($"Prefab introuvable : {CheminPrefab}");
+                return false;
+            }
+
+            GameObject joueur = TrouverInstanceJoueur(scene, prefabAsset);
+            if (joueur == null)
+            {
+                avertissements.Add("Aucune instance de Player.prefab trouvée dans MainScene.");
+                return false;
+            }
 
             // ── 1. Ce dont on a besoin avant de supprimer le joueur de la scène ──
             Vector3 positionDepart = joueur.transform.position;
@@ -143,22 +166,14 @@ namespace BoomerangFPS.EditorTools
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
-
-            // ── Rapport ──
-            string texte = "Étape 1.1 terminée.\n\n" + rapport;
-            if (avertissements.Count > 0)
-                texte += "\nÀ vérifier :\n• " + string.Join("\n• ", avertissements);
-
-            Debug.Log(texte);
-            foreach (string a in avertissements) Debug.LogWarning("[Étape 1.1] " + a);
-            EditorUtility.DisplayDialog("Étape 1.1", texte + "\n\nLance Play pour tester.", "OK");
+            return true;
         }
 
         // ─────────────────────────────────────────────────────────
         //  OUTILS
         // ─────────────────────────────────────────────────────────
 
-        private static GameObject TrouverInstanceJoueur(Scene scene, GameObject prefabAsset)
+        internal static GameObject TrouverInstanceJoueur(Scene scene, GameObject prefabAsset)
         {
             foreach (GameObject racine in scene.GetRootGameObjects())
             foreach (Transform t in racine.GetComponentsInChildren<Transform>(true))
@@ -171,7 +186,7 @@ namespace BoomerangFPS.EditorTools
             return null;
         }
 
-        private static List<T> TousLesComposants<T>(Scene scene) where T : Component
+        internal static List<T> TousLesComposants<T>(Scene scene) where T : Component
         {
             var liste = new List<T>();
             foreach (GameObject racine in scene.GetRootGameObjects())

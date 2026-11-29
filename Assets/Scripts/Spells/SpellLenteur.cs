@@ -1,6 +1,5 @@
 using UnityEngine;
-using System.Collections;
-using BoomerangFPS.Player;
+using BoomerangFPS.Network;
 
 namespace BoomerangFPS.Spells
 {
@@ -13,23 +12,18 @@ namespace BoomerangFPS.Spells
 
         public override void Activer(GameObject joueur)
         {
-            PlayerMovement mouvement = joueur.GetComponent<PlayerMovement>();
-            if (mouvement != null)
+            // Activé sur le serveur ; JoueurReseau transmet l'effet au PC qui déplace ce joueur
+            JoueurReseau reseau = joueur.GetComponent<JoueurReseau>();
+            if (reseau != null)
             {
-                mouvement.StartCoroutine(AppliquerLenteur(mouvement));
+                reseau.Ralentir(multiplicateurVitesse, duree);
                 Debug.Log("💀 Malédiction de lenteur !");
+                return;
             }
-        }
 
-        private IEnumerator AppliquerLenteur(PlayerMovement mouvement)
-        {
-            float vitesseOriginale = mouvement.VitesseMarche;
-            mouvement.VitesseMarche = vitesseOriginale * multiplicateurVitesse;
-
-            yield return new WaitForSeconds(duree);
-
-            mouvement.VitesseMarche = vitesseOriginale;
-            Debug.Log("💀 Lenteur dissipée !");
+            // Sans composant réseau (joueur de test hors réseau)
+            var mouvement = joueur.GetComponent<BoomerangFPS.Player.PlayerMovement>();
+            if (mouvement != null) mouvement.Ralentir(multiplicateurVitesse, duree);
         }
     }
 }

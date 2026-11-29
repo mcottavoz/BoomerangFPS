@@ -31,25 +31,34 @@ namespace BoomerangFPS
 
         private float timerRechercheJoueur = 0f;
 
+        private bool cibleFixe = false; // joueur assigné à la main dans l'Inspector
+
         private void Start()
         {
-            // Auto-trouve le joueur si pas assigné
-            if (joueur == null) TrouverJoueur();
+            // Réseau : la rotation est décidée par le serveur et recopiée par le NetworkTransform
+            if (!Network.Reseau.AAutorite())
+            {
+                enabled = false;
+                return;
+            }
+
+            cibleFixe = joueur != null;
+            if (!cibleFixe) TrouverJoueur();
         }
 
-        /// <summary>
-        /// Le joueur est créé par le réseau après le chargement de la scène :
-        /// tant qu'on ne l'a pas, on le recherche toutes les 0,5 s.
-        /// </summary>
+        /// <summary>Regarde le joueur vivant le plus proche (réévalué toutes les 0,5 s).</summary>
         private void TrouverJoueur()
         {
-            GameObject go = GameObject.FindWithTag("Player");
-            if (go != null) joueur = go.transform;
+            Network.JoueurReseau plusProche = Network.JoueurReseau.PlusProche(transform.position);
+            if (plusProche != null) { joueur = plusProche.transform; return; }
+
+            GameObject go = Network.JoueurReseau.Tous.Count == 0 ? GameObject.FindWithTag("Player") : null;
+            joueur = go != null ? go.transform : null;
         }
 
         private void Update()
         {
-            if (joueur == null)
+            if (!cibleFixe)
             {
                 timerRechercheJoueur += Time.deltaTime;
                 if (timerRechercheJoueur >= 0.5f)
