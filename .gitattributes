@@ -1,0 +1,35 @@
+# Normalisation des fins de ligne
+* text=auto
+
+# Scripts et données texte
+*.cs      text diff=csharp
+*.shader  text
+*.json    text
+*.inputactions text
+
+# Fichiers YAML Unity : merge via UnityYAMLMerge si configuré
+*.unity   text merge=unityyamlmerge eol=lf
+*.prefab  text merge=unityyamlmerge eol=lf
+*.asset   text merge=unityyamlmerge eol=lf
+*.mat     text merge=unityyamlmerge eol=lf
+*.anim    text merge=unityyamlmerge eol=lf
+*.controller text merge=unityyamlmerge eol=lf
+*.meta    text eol=lf
+
+# Binaires (jamais de diff ni de conversion)
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.tga  binary
+*.psd  binary
+*.fbx  binary
+*.FBX  binary
+*.obj  binary
+*.wav  binary
+*.mp3  binary
+*.ogg  binary
+*.ttf  binary
+*.otf  binary
+*.dll  binary
+*.exr  binary
+*.hdr  binary

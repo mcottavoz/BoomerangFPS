@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: cc20bb4e499bf594a8fe0d08f73fbd4b
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 328183
+  packageName: Polygon World - Vietnam
+  packageVersion: 0.0.1
+  assetPath: Assets/PolyOne/Polygon World - Vietnam/Materials/Built-in/Polygon World
+    - Vietnam _Water_BuiltIn.mat
+  uploadId: 798766

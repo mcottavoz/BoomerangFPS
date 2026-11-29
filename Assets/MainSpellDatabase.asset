@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb668a9b5e8d50d448de106718ddb947, type: 3}
+  m_Name: MainSpellDatabase
+  m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellDatabase
+  spellsPositifs:
+  - spell: {fileID: 11400000, guid: 323a39c6d17e42942b770fec2a9b85e3, type: 2}
+    poids: 20
+  - spell: {fileID: 11400000, guid: 4f3688e57b0354a46a87c7abe67b0ba3, type: 2}
+    poids: 15
+  - spell: {fileID: 11400000, guid: 3907146d945afac4bb80e204dc2a52bc, type: 2}
+    poids: 20
+  - spell: {fileID: 11400000, guid: 1cea2d5736ac9a942afbcbf78a173b7a, type: 2}
+    poids: 25
+  - spell: {fileID: 11400000, guid: ad52e215ef4c44746b0de29845319d17, type: 2}
+    poids: 20
+  - spell: {fileID: 11400000, guid: e3a96241ebdf2be428e39ad8720ea019, type: 2}
+    poids: 20
+  spellsNegatifs:
+  - spell: {fileID: 11400000, guid: 9cd1ac5894c94b74780c50db4c4845e3, type: 2}
+    poids: 40
+  - spell: {fileID: 11400000, guid: 2750ad7822ac9b64c89939922a8b8d8d, type: 2}
+    poids: 30
+  - spell: {fileID: 11400000, guid: 4dadafd3c7c1c6f42b1f80cd840037d6, type: 2}
+    poids: 30
+  probabilitePositif: 80

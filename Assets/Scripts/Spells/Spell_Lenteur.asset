@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 36b305881342f434a83ad04e157442c9, type: 3}
+  m_Name: Spell_Lenteur
+  m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellLenteur
+  nomSpell: "Mal\xE9diction Lenteur"
+  description: Ralentit pendant 5 secondes
+  icone: {fileID: 0}
+  type: 1
+  couleur: {r: 0.2, g: 0.4, b: 0, a: 1}
+  cooldown: 0
+  dureeEffet: 0
+  multiplicateurVitesse: 0.4
+  duree: 5

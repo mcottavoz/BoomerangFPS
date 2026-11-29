@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 44277344ab7cdf34d985399a9dfaf2f3
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 328183
+  packageName: Polygon World - Vietnam
+  packageVersion: 0.0.1
+  assetPath: Assets/PolyOne/Polygon World - Vietnam/Materials/Built-in/Polygon World
+    - Vietnam _Base_BuiltIn.mat
+  uploadId: 798766

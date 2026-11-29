@@ -1,0 +1,16 @@
+fileFormatVersion: 2
+guid: 2c8e862876d6fd043b6a5b62c96fbca9
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 328183
+  packageName: Polygon World - Vietnam
+  packageVersion: 0.0.1
+  assetPath: Assets/PolyOne/Polygon World - Vietnam/Materials/HDRP/Polygon World
+    - Vietnam _Base_HDRP.mat
+  uploadId: 798766

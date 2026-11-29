@@ -1,0 +1,54 @@
+# ============================================================
+#  .gitignore Unity — BoomerangFPS
+# ============================================================
+
+# --- Dossiers générés par Unity (recréés automatiquement) ---
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/ProfilerCaptures/
+
+# --- Fichiers générés par l'IDE (VS Code / Visual Studio / Rider) ---
+.vs/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.lscache
+
+# --- Fichiers de build ---
+*.apk
+*.aab
+*.unitypackage
+*.app
+crashlytics-buildid.txt
+sysinfo.txt
+
+# --- Fichiers système ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Gradle / Android ---
+.gradle/
+/[Aa]ssets/[Pp]lugins/[Aa]ndroid/gradleOut*/
+
+# --- Mirror / ParrelSync (clones de projet pour tester le multi) ---
+*_clone_*/

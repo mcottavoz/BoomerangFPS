@@ -1,0 +1,111 @@
+﻿using UnityEngine;
+using System.Collections.Generic;
+
+namespace BoomerangFPS.Spells
+{
+    /// <summary>
+    /// Gère les points de spawn des livres dans l'arène.
+    /// Visualise les points de spawn dans la Scene view.
+    /// </summary>
+    public class BookSpawner : MonoBehaviour
+    {
+        [Header("=== Configuration ===")]
+        [Tooltip("Prefab du livre à spawner")]
+        [SerializeField] private GameObject prefabLivre;
+
+        [Tooltip("Points de spawn (positions dans la scène)")]
+        [SerializeField] private Transform[] pointsDeSpawn;
+
+        [Tooltip("Nombre de livres présents simultanément")]
+        [SerializeField] private int nombreLivresSimultanes = 3;
+
+        [Tooltip("Délai entre deux spawns")]
+        [SerializeField] private float delaiSpawn = 5f;
+
+        private float timerSpawn = 0f;
+
+        // Suivi : quel point est occupé par quel livre
+        private Dictionary<Transform, GameObject> pointsOccupes = new Dictionary<Transform, GameObject>();
+
+        private void Start()
+        {
+            Debug.Log($"📖 BookSpawner démarré ! Points: {pointsDeSpawn?.Length}");
+            SpawnerLivres();
+        }
+
+        private void Update()
+        {
+            timerSpawn += Time.deltaTime;
+            if (timerSpawn >= delaiSpawn)
+            {
+                timerSpawn = 0f;
+                SpawnerLivres();
+            }
+        }
+
+        private void SpawnerLivres()
+        {
+            if (prefabLivre == null || pointsDeSpawn == null) return;
+
+            // Nettoie les entrées dont le livre a été détruit (ramassé)
+            List<Transform> aLiberer = new List<Transform>();
+            foreach (var kv in pointsOccupes)
+                if (kv.Value == null) aLiberer.Add(kv.Key);
+            foreach (var pt in aLiberer)
+                pointsOccupes.Remove(pt);
+
+            int livresActifs = pointsOccupes.Count;
+            int aSpawner = nombreLivresSimultanes - livresActifs;
+
+            Debug.Log($"📖 Spawn : {livresActifs} livres actifs, {aSpawner} à spawner");
+
+            for (int i = 0; i < aSpawner; i++)
+            {
+                Transform point = ObtenirPointLibre();
+                if (point != null)
+                {
+                    GameObject livre = Instantiate(prefabLivre, point.position, Quaternion.identity);
+                    pointsOccupes[point] = livre;
+                    Debug.Log($"📖 Livre spawné à {point.position}");
+                }
+            }
+        }
+
+        private Transform ObtenirPointLibre()
+        {
+            // Mélange les points aléatoirement
+            Transform[] shuffled = (Transform[])pointsDeSpawn.Clone();
+            for (int i = shuffled.Length - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                Transform temp = shuffled[i];
+                shuffled[i] = shuffled[j];
+                shuffled[j] = temp;
+            }
+
+            foreach (Transform point in shuffled)
+            {
+                if (point == null) continue;
+                if (!pointsOccupes.ContainsKey(point) || pointsOccupes[point] == null)
+                    return point;
+            }
+
+            return null;
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (pointsDeSpawn == null) return;
+
+            Gizmos.color = Color.cyan;
+            foreach (Transform point in pointsDeSpawn)
+            {
+                if (point != null)
+                {
+                    Gizmos.DrawWireSphere(point.position, 0.5f);
+                    Gizmos.DrawLine(point.position, point.position + Vector3.up * 1.5f);
+                }
+            }
+        }
+    }
+}
