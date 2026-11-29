@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 4496999583467892089}
   - component: {fileID: 2551778723105413861}
   - component: {fileID: 7701682546866926200}
+  - component: {fileID: 59771530756949105}
   m_Layer: 0
   m_Name: Livre
   m_TagString: Livre
@@ -125,6 +126,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 185d45126ccfc7d45b6ada56f4cc378a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.BookPickup
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
   spellDatabase: {fileID: 11400000, guid: f1c0e7642729f264698f8f5632745eb7, type: 2}
   tempsRespawn: 15
   vitesseRotation: 90
@@ -133,3 +137,20 @@ MonoBehaviour:
   prefabEffetRamassage: {fileID: 0}
   renderers:
   - {fileID: 4496999583467892089}
+--- !u!114 &59771530756949105
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8673672910382743182}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9b91ecbcc199f4492b9a91e820070131, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Mirror::Mirror.NetworkIdentity
+  sceneId: 0
+  _assetId: 0
+  serverOnly: 0
+  visibility: 0
+  hasSpawned: 0

@@ -55,7 +55,7 @@ namespace BoomerangFPS.Network
         private void Start()
         {
             // Hors réseau, le joueur est forcément contrôlé ici : on ne coupe rien
-            if (!Reseau.EnLigne || isLocalPlayer) return;
+            if (Reseau.EstControleIci(this)) return;
             DesactiverComposantsLocaux();
         }
 
@@ -93,7 +93,7 @@ namespace BoomerangFPS.Network
         /// </summary>
         public void Ralentir(float multiplicateur, float duree)
         {
-            if (Reseau.EnLigne && connectionToClient != null)
+            if (Reseau.EnLigne && netIdentity != null && connectionToClient != null)
                 TargetRalentir(multiplicateur, duree);
             else
                 AppliquerRalentissement(multiplicateur, duree);

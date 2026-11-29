@@ -20,7 +20,10 @@ namespace BoomerangFPS.Network
         public static bool AAutorite(NetworkBehaviour comportement)
         {
             if (!EnLigne) return true;
-            return NetworkServer.active && (comportement == null || comportement.isServer || comportement.netId == 0);
+            // Sans NetworkIdentity (prefab pas encore configuré), isServer/netId planteraient :
+            // un tel objet n'existe que localement, c'est donc ce PC qui décide s'il est serveur.
+            if (comportement == null || comportement.netIdentity == null) return NetworkServer.active;
+            return NetworkServer.active && (comportement.isServer || comportement.netId == 0);
         }
 
         /// <summary>Même question, pour un script qui n'est pas un NetworkBehaviour.</summary>
@@ -39,7 +42,10 @@ namespace BoomerangFPS.Network
         public static bool EstControleIci(NetworkBehaviour comportement)
         {
             if (!EnLigne) return true;
-            return comportement != null && comportement.isLocalPlayer;
+            if (comportement == null) return false;
+            // Sans NetworkIdentity, l'objet n'existe que sur ce PC : il est donc contrôlé ici
+            if (comportement.netIdentity == null) return true;
+            return comportement.isLocalPlayer;
         }
 
         /// <summary>
