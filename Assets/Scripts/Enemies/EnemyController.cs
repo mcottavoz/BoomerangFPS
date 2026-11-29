@@ -29,25 +29,36 @@ namespace BoomerangFPS
             health.surMort.AddListener(SurMort);
         }
 
+        private float timerRechercheJoueur = 0f;
+
         private void Start()
         {
             // Auto-trouve le joueur si pas assigné
-            if (joueur == null)
-            {
-                GameObject go = GameObject.FindWithTag("Player");
-                if (go != null)
-                {
-                    joueur = go.transform;
-                }
-                else
-                {
-                    Debug.LogWarning("EnemyController : aucun joueur trouvé ! Assigne le tag 'Player' au joueur.");
-                }
-            }
+            if (joueur == null) TrouverJoueur();
+        }
+
+        /// <summary>
+        /// Le joueur est créé par le réseau après le chargement de la scène :
+        /// tant qu'on ne l'a pas, on le recherche toutes les 0,5 s.
+        /// </summary>
+        private void TrouverJoueur()
+        {
+            GameObject go = GameObject.FindWithTag("Player");
+            if (go != null) joueur = go.transform;
         }
 
         private void Update()
         {
+            if (joueur == null)
+            {
+                timerRechercheJoueur += Time.deltaTime;
+                if (timerRechercheJoueur >= 0.5f)
+                {
+                    timerRechercheJoueur = 0f;
+                    TrouverJoueur();
+                }
+            }
+
             // Regarde le joueur en permanence (rotation sur l'axe Y uniquement)
             if (regardeLeJoueur && joueur != null && health.EstEnVie)
             {

@@ -1,5 +1,5 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using BoomerangFPS.Network;
 using BoomerangFPS.Player;
 using BoomerangFPS.Boomerang;
 
@@ -154,7 +154,7 @@ namespace BoomerangFPS.Game
 
         private void RechargerManche()
         {
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            ChargementScene.RechargerSceneActuelle();
         }
 
         // ─────────────────────────────────────────────────────────
@@ -227,7 +227,7 @@ namespace BoomerangFPS.Game
             PlayerPrefs.DeleteKey("MancheActuelle");
             PlayerPrefs.Save();
 
-            SceneManager.LoadScene("MenuPrincipal");
+            ChargementScene.Charger("MenuPrincipal");
         }
 
         public void Recommencer()
@@ -240,7 +240,7 @@ namespace BoomerangFPS.Game
             PlayerPrefs.DeleteKey("MancheActuelle");
             PlayerPrefs.Save();
 
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            ChargementScene.RechargerSceneActuelle();
         }
     }
 }

@@ -1,6 +1,6 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using BoomerangFPS.Boomerang;
+using BoomerangFPS.Network;
 namespace BoomerangFPS.Player
 {
     /// <summary>
@@ -55,6 +55,18 @@ namespace BoomerangFPS.Player
                 canvasMort.SetActive(true);
         }
 
+        /// <summary>
+        /// Donne l'écran de mort de la scène au joueur.
+        /// Le joueur est un prefab créé par le réseau : il ne peut pas référencer
+        /// un objet de la scène dans l'Inspector, on le lui passe donc à l'apparition.
+        /// </summary>
+        public void DefinirCanvasMort(GameObject canvas)
+        {
+            canvasMort = canvas;
+            if (canvasMort != null)
+                canvasMort.SetActive(false);
+        }
+
         public void Recommencer()
         {
             Debug.Log("🔄 Recommencer !");
@@ -63,8 +75,8 @@ namespace BoomerangFPS.Player
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            // Recharge la scène
-            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            // Recharge la scène (en arrêtant d'abord le host réseau)
+            ChargementScene.RechargerSceneActuelle();
         }
     }
 }

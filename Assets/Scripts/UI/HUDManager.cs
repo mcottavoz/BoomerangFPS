@@ -41,9 +41,45 @@ namespace BoomerangFPS.UI
             public TMP_Text nomSpell;
         }
 
+        private bool abonne = false;
+
         private void Awake()
         {
-            // S'abonne aux événements
+            // S'abonne aux événements (si les références sont déjà remplies dans l'Inspector)
+            Abonner();
+
+            // Cache la barre de charge au départ
+            if (groupeCharge != null)
+                groupeCharge.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            Desabonner();
+        }
+
+        /// <summary>
+        /// Relie le HUD au joueur local. Appelé quand le joueur apparaît
+        /// (il est créé par le NetworkManager, donc absent de la scène dans l'éditeur).
+        /// </summary>
+        public void LierJoueur(GameObject joueur)
+        {
+            Desabonner();
+
+            healthJoueur = joueur.GetComponent<Health>();
+            boomerangLauncher = joueur.GetComponent<BoomerangLauncher>();
+            spellManager = joueur.GetComponent<SpellManager>();
+
+            Abonner();
+
+            if (healthJoueur != null)
+                MajBarreVie(healthJoueur.PvActuels);
+        }
+
+        private void Abonner()
+        {
+            if (abonne) return;
+
             if (healthJoueur != null)
             {
                 healthJoueur.surDegats.AddListener(MajBarreVie);
@@ -55,9 +91,25 @@ namespace BoomerangFPS.UI
                 spellManager.surChangementSpells += MajSlotsSpells;
             }
 
-            // Cache la barre de charge au départ
-            if (groupeCharge != null)
-                groupeCharge.SetActive(false);
+            abonne = true;
+        }
+
+        private void Desabonner()
+        {
+            if (!abonne) return;
+
+            if (healthJoueur != null)
+            {
+                healthJoueur.surDegats.RemoveListener(MajBarreVie);
+                healthJoueur.surMort.RemoveListener(SurMortJoueur);
+            }
+
+            if (spellManager != null)
+            {
+                spellManager.surChangementSpells -= MajSlotsSpells;
+            }
+
+            abonne = false;
         }
 
         private void Update()

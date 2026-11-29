@@ -68,20 +68,40 @@ namespace BoomerangFPS
 
         private void Start()
         {
-            // Trouve le joueur
+            TrouverJoueur();
+            ChoisirNouveauPointPatrouille();
+        }
+
+        /// <summary>
+        /// Cherche le joueur. Le joueur est créé par le réseau quelques frames après
+        /// le chargement de la scène : on réessaie régulièrement tant qu'on ne l'a pas.
+        /// (Étape 1.6 : remplacé par "le joueur vivant le plus proche", pour gérer 6 joueurs.)
+        /// </summary>
+        private void TrouverJoueur()
+        {
             GameObject go = GameObject.FindWithTag("Player");
             if (go != null)
             {
                 joueur = go.transform;
                 healthJoueur = go.GetComponent<Health>();
             }
-
-            ChoisirNouveauPointPatrouille();
         }
+
+        private float timerRechercheJoueur = 0f;
 
         private void Update()
         {
             if (!health.EstEnVie) return;
+
+            if (joueur == null)
+            {
+                timerRechercheJoueur += Time.deltaTime;
+                if (timerRechercheJoueur >= 0.5f)
+                {
+                    timerRechercheJoueur = 0f;
+                    TrouverJoueur();
+                }
+            }
 
             timerAttaque += Time.deltaTime;
             timerDestination += Time.deltaTime;

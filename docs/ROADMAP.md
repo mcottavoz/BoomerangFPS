@@ -9,18 +9,25 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 
 | Phase | État |
 |---|---|
-| 0. Sécurité | En cours |
-| 1. Base unifiée | À faire (prochaine étape : 1.1) |
+| 0. Sécurité | Presque fini (reste le rangement des dossiers, fait au fil de la Phase 1) |
+| 1. Base unifiée | En cours : 1.1 codée, à appliquer et tester dans Unity |
 | 2 à 7 | À faire |
+
+### Étape 1.1, détail
+Code écrit (compile sans erreur) :
+- `Network/NetworkManagerBoomerang.cs` : lance un host tout seul au démarrage, sans ouvrir de port en solo (`NetworkServer.listen = false`), et l'arrête quand la scène se décharge.
+- `Network/JoueurReseau.cs` : sur le prefab Player, prévient le jeu quand le joueur local apparaît (`JoueurReseau.Local`, `SurJoueurLocalPret`).
+- `Network/LiaisonJoueurLocal.cs` : relie le HUD, l'écran de mort et le bouton Recommencer au joueur quand il apparaît.
+- `Network/ChargementScene.cs` : arrête le host avant chaque changement de scène (utilisé par `GameManager` et `PlayerDeath`).
+- `HUDManager.LierJoueur()`, `PlayerDeath.DefinirCanvasMort()` ; `EnemyAI`, `EnemyController` et `HealthBar` retrouvent le joueur ou la caméra s'ils apparaissent après eux.
+- `Editor/Etape11ConfigurerHote.cs` : menu **BoomerangFPS → Étape 1.1** qui modifie `MainScene` et `Player.prefab`.
+
+Reste : lancer le menu dans Unity, puis tester (critère : le solo se joue exactement comme avant).
 
 ### Phase 0, détail
 - [x] `git init`, `.gitignore` et `.gitattributes` Unity, premier commit `9899749`
 - [x] Projet copié de `OneDrive\Bureau\BoomerangFPS` vers `C:\Dev\BoomerangFPS`. L'ancien dossier existe encore : le supprimer après une session de travail sans problème.
-- [ ] Push sur GitHub : créer le dépôt **privé** `BoomerangFPS` sur github.com, sans README, sans .gitignore et sans licence, puis :
-  ```
-  git remote add origin https://github.com/<pseudo>/BoomerangFPS.git
-  git push -u origin main
-  ```
+- [x] Push sur GitHub : `origin` = https://github.com/mcottavoz/BoomerangFPS.git (privé)
 - [ ] Ranger `Assets/Scripts/` en `Core/ Player/ Boomerang/ Spells/ UI/ Arena/ Network/ Game/`. **À faire dans Unity**, pour que les `.meta` suivent et que les prefabs gardent leurs références.
 
 ---

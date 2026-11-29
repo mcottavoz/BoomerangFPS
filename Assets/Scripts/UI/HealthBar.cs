@@ -34,6 +34,10 @@ namespace BoomerangFPS.UI
 
         private void LateUpdate()
         {
+            // La caméra est dans le joueur, qui apparaît après le chargement de la scène
+            if (cameraPrincipale == null)
+                cameraPrincipale = Camera.main;
+
             // Billboard : fait toujours face à la caméra
             if (billboard && cameraPrincipale != null)
             {
