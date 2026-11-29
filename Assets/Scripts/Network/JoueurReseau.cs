@@ -44,6 +44,7 @@ namespace BoomerangFPS.Network
         public override void OnStartLocalPlayer()
         {
             Local = this;
+            MasquerTetePourMaCamera();
             SurJoueurLocalPret?.Invoke(this);
         }
 
@@ -54,9 +55,26 @@ namespace BoomerangFPS.Network
 
         private void Start()
         {
-            // Hors réseau, le joueur est forcément contrôlé ici : on ne coupe rien
-            if (Reseau.EstControleIci(this)) return;
+            if (Reseau.EstControleIci(this))
+            {
+                // Hors réseau, OnStartLocalPlayer n'est jamais appelé
+                if (!Reseau.EnLigne) MasquerTetePourMaCamera();
+                return;
+            }
             DesactiverComposantsLocaux();
+        }
+
+        /// <summary>
+        /// Ma caméra est dans ma tête : elle ne filme pas le layer "InvisibleAuJoueur" (la tête).
+        /// Les autres joueurs, eux, voient ma tête avec leur propre caméra.
+        /// </summary>
+        private void MasquerTetePourMaCamera()
+        {
+            int layer = LayerMask.NameToLayer("InvisibleAuJoueur");
+            if (layer < 0) return;
+
+            foreach (Camera cam in GetComponentsInChildren<Camera>(true))
+                cam.cullingMask &= ~(1 << layer);
         }
 
         /// <summary>Un joueur distant n'écoute pas notre clavier et ne filme pas pour nous.</summary>
