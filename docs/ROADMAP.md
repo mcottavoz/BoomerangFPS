@@ -17,7 +17,7 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 1. Menu **BoomerangFPS → Phase 1 : tout configurer (étapes 1.1 à 1.6)**. On peut le relancer sans risque.
 2. Tester le solo dans `MainScene` (critère : il se joue comme avant).
 3. Tester à 2 dans `MultiScene` : Build And Run en Client, éditeur en Host.
-4. Si tout va bien : supprimer `Scripts/Multi/`, `PlayerMulti.prefab`, `BoomerangMulti.prefab`, et le menu Étape 1.1.
+4. ~~Supprimer l'ancien prototype (`Scripts/Multi/`, `PlayerMulti`, `BoomerangMulti`)~~ : fait (commit 7d41861). Personnage en cubes restauré (6eb7b06).
 
 ### Phase 1, détail
 **1.1 Solo = host local**
