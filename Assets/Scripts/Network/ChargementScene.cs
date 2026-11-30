@@ -1,29 +1,50 @@
 using Mirror;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace BoomerangFPS.Network
 {
     /// <summary>
-    /// Point unique pour changer de scène.
-    /// Arrête d'abord proprement le host Mirror, pour que les objets réseau (le joueur)
-    /// soient détruits par Mirror et pas arrachés par le déchargement de la scène.
-    ///
-    /// En Phase 2, ce sera remplacé par NetworkManager.ServerChangeScene() pour que
-    /// tous les clients changent de scène ensemble.
+    /// Point unique pour changer de scène, en tenant compte du réseau :
+    /// - vers le menu        : on quitte la partie (Mirror charge le menu tout seul) ;
+    /// - autre scène, serveur : ServerChangeScene emmène TOUS les joueurs ;
+    /// - autre scène, client  : interdit (seul le serveur décide) ;
+    /// - hors réseau          : chargement classique.
     /// </summary>
     public static class ChargementScene
     {
-        public static void Charger(string nomScene)
+        public static void Charger(string scene)
         {
-            if (NetworkManager.singleton != null && (NetworkServer.active || NetworkClient.active))
+            var nm = NetworkManagerBoomerang.Instance;
+
+            if (nm != null && Reseau.EnLigne)
+            {
+                if (nm.EstSceneMenu(scene))
+                {
+                    nm.QuitterPartie(); // Mirror revient à la scène hors ligne = le menu
+                    return;
+                }
+
+                if (NetworkServer.active)
+                {
+                    nm.ServerChangeScene(scene);
+                    return;
+                }
+
+                Debug.LogWarning($"Seul le serveur peut changer de scène (demandé : {scene}).");
+                return;
+            }
+
+            // Reste connecté à un NetworkManager non configuré (pas d'offlineScene) : on coupe d'abord
+            if (NetworkManager.singleton != null && Reseau.EnLigne)
                 NetworkManager.singleton.StopHost();
 
-            SceneManager.LoadScene(nomScene);
+            SceneManager.LoadScene(scene);
         }
 
         public static void RechargerSceneActuelle()
         {
-            Charger(SceneManager.GetActiveScene().name);
+            Charger(SceneManager.GetActiveScene().path);
         }
     }
 }

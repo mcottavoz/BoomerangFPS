@@ -1,0 +1,111 @@
+using UnityEngine;
+
+namespace BoomerangFPS.Game
+{
+    /// <summary>
+    /// Paramètres du joueur, sauvegardés entre deux lancements (PlayerPrefs).
+    /// Un seul endroit pour lire/écrire : le menu, la caméra et le réseau passent tous par ici.
+    /// </summary>
+    public static class ParametresJeu
+    {
+        // Clés PlayerPrefs ("Volume" et "Sensibilite" existaient déjà : on garde les mêmes noms)
+        private const string CleVolume = "Volume";
+        private const string CleSensibilite = "Sensibilite";
+        private const string CleFov = "FOV";
+        private const string CleQualite = "Qualite";
+        private const string ClePleinEcran = "PleinEcran";
+        private const string ClePseudo = "Pseudo";
+        private const string CleCouleur = "Couleur";
+        private const string CleAdresse = "DerniereAdresse";
+
+        public const int LongueurMaxPseudo = 16;
+
+        /// <summary>Couleurs proposées aux joueurs (le numéro circule sur le réseau).</summary>
+        public static readonly Color[] Palette =
+        {
+            new Color(0.90f, 0.25f, 0.25f), // rouge
+            new Color(0.25f, 0.55f, 0.95f), // bleu
+            new Color(0.30f, 0.80f, 0.35f), // vert
+            new Color(0.98f, 0.80f, 0.20f), // jaune
+            new Color(0.70f, 0.35f, 0.90f), // violet
+            new Color(1.00f, 0.55f, 0.15f), // orange
+        };
+
+        public static float Volume
+        {
+            get => PlayerPrefs.GetFloat(CleVolume, 1f);
+            set { PlayerPrefs.SetFloat(CleVolume, Mathf.Clamp01(value)); AudioListener.volume = Mathf.Clamp01(value); }
+        }
+
+        public static float Sensibilite
+        {
+            get => PlayerPrefs.GetFloat(CleSensibilite, 0.15f);
+            set => PlayerPrefs.SetFloat(CleSensibilite, Mathf.Clamp(value, 0.01f, 1f));
+        }
+
+        public static float Fov
+        {
+            get => PlayerPrefs.GetFloat(CleFov, 75f);
+            set => PlayerPrefs.SetFloat(CleFov, Mathf.Clamp(value, 60f, 110f));
+        }
+
+        public static int Qualite
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(CleQualite, QualitySettings.GetQualityLevel()), 0, QualitySettings.names.Length - 1);
+            set { PlayerPrefs.SetInt(CleQualite, value); QualitySettings.SetQualityLevel(value, true); }
+        }
+
+        public static bool PleinEcran
+        {
+            get => PlayerPrefs.GetInt(ClePleinEcran, 1) == 1;
+            set { PlayerPrefs.SetInt(ClePleinEcran, value ? 1 : 0); Screen.fullScreen = value; }
+        }
+
+        public static string Pseudo
+        {
+            get
+            {
+                string p = PlayerPrefs.GetString(ClePseudo, "");
+                if (string.IsNullOrWhiteSpace(p))
+                {
+                    p = "Joueur" + Random.Range(100, 1000);
+                    PlayerPrefs.SetString(ClePseudo, p);
+                }
+                return p;
+            }
+            set => PlayerPrefs.SetString(ClePseudo, NettoyerPseudo(value));
+        }
+
+        public static int Couleur
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(CleCouleur, 0), 0, Palette.Length - 1);
+            set => PlayerPrefs.SetInt(CleCouleur, Mathf.Clamp(value, 0, Palette.Length - 1));
+        }
+
+        public static string DerniereAdresse
+        {
+            get => PlayerPrefs.GetString(CleAdresse, "localhost");
+            set => PlayerPrefs.SetString(CleAdresse, string.IsNullOrWhiteSpace(value) ? "localhost" : value.Trim());
+        }
+
+        public static void Sauvegarder() => PlayerPrefs.Save();
+
+        /// <summary>Pseudo sans espaces superflus, ni trop long. Utilisé aussi par le serveur (on ne fait pas confiance au client).</summary>
+        public static string NettoyerPseudo(string p)
+        {
+            p = string.IsNullOrWhiteSpace(p) ? "Joueur" : p.Trim();
+            return p.Length > LongueurMaxPseudo ? p.Substring(0, LongueurMaxPseudo) : p;
+        }
+
+        /// <summary>Applique les réglages au lancement du jeu (avant la première scène).</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void AppliquerAuDemarrage()
+        {
+            AudioListener.volume = Volume;
+            QualitySettings.SetQualityLevel(Qualite, true);
+#if !UNITY_EDITOR
+            Screen.fullScreen = PleinEcran; // dans l'éditeur, on ne touche pas à la fenêtre Game
+#endif
+        }
+    }
+}

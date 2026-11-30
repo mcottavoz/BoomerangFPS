@@ -44,6 +44,9 @@ namespace BoomerangFPS
         public float RatioPv => pvActuels / pvMax;
         public bool EstEnVie => pvActuels > 0f;
 
+        /// <summary>Serveur : dernier objet qui a infligé des dégâts (joueur, piège...). Remis à zéro à la réapparition.</summary>
+        public GameObject DernierAttaquant { get; private set; }
+
         private void Awake()
         {
             pvActuels = pvMax;
@@ -73,6 +76,7 @@ namespace BoomerangFPS
 
             float ancien = pvActuels;
             pvActuels = Mathf.Max(0f, pvActuels - degats);
+            if (source != null) DernierAttaquant = source; // pour savoir qui a fait le kill
 
             if (debugDegats)
             {
@@ -100,6 +104,7 @@ namespace BoomerangFPS
 
             float ancien = pvActuels;
             pvActuels = pvMax;
+            DernierAttaquant = null;
             NotifierChangement(ancien, pvActuels);
         }
 

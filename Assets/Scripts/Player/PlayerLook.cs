@@ -35,7 +35,7 @@ namespace BoomerangFPS.Player
         private void Start() // ← était OnEnable
         {
             // Charge la sensibilité depuis les paramètres sauvegardés
-            sensibilite = PlayerPrefs.GetFloat("Sensibilite", 0.15f);
+            sensibilite = BoomerangFPS.Game.ParametresJeu.Sensibilite;
 
             // Récupère l'instance unique au lieu d'en créer une nouvelle
             if (InputManager.Instance == null)

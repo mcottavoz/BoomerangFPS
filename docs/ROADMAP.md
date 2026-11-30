@@ -10,14 +10,33 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 | Phase | État |
 |---|---|
 | 0. Sécurité | Presque fini (reste le rangement des dossiers, fait au fil de la Phase 1) |
-| 1. Base unifiée | Étapes 1.1 à 1.6 codées (compilent sans erreur), **pas encore testées dans Unity** |
-| 2 à 7 | À faire |
+| 1. Base unifiée | **Terminée** : solo testé, test à 2 réussi le 2026-11-30 |
+| 2. Flux de jeu | Codée (compile sans erreur), **à configurer et tester dans Unity** |
+| 3 à 7 | À faire |
 
-### Phase 1 : à faire dans Unity
-1. Menu **BoomerangFPS → Phase 1 : tout configurer (étapes 1.1 à 1.6)**. On peut le relancer sans risque.
-2. Tester le solo dans `MainScene` (critère : il se joue comme avant).
-3. Tester à 2 dans `MultiScene` : Build And Run en Client, éditeur en Host.
-4. ~~Supprimer l'ancien prototype (`Scripts/Multi/`, `PlayerMulti`, `BoomerangMulti`)~~ : fait (commit 7d41861). Personnage en cubes restauré (6eb7b06).
+### Phase 2 : flux de jeu
+**À faire dans Unity**
+1. Menu **BoomerangFPS → Configurer le projet (Phase 2 : menu, lobby, arènes)**. On peut le relancer sans risque.
+2. Tester le parcours : MenuPrincipal → Jouer → Solo, puis Héberger, puis un 2e joueur qui rejoint par son adresse IP → lobby → zone d'une arène → arène → 5 éliminations → retour au lobby.
+
+**Ce qui a été fait**
+- `NetworkManagerBoomerang` est **persistant** (prefab `Resources/NetworkManagerBoomerang`, posé dans MenuPrincipal). Il propose `LancerSolo` / `Heberger` / `Rejoindre(ip)` / `QuitterPartie` / `RetourLobby`. La scène hors ligne est le menu : en quittant, ou si l'hôte part, on y revient tout seul.
+- Filet de sécurité : Play directement dans une arène lance un solo ; Play dans le Lobby lance un host.
+- `ChargementScene` : un changement de scène côté serveur emmène tout le monde (`ServerChangeScene`). Le retour au menu se fait en quittant la partie.
+- Menu : panneau **Jouer** (pseudo, couleur, Solo / Héberger / Rejoindre) et panneau **Options** (volume, sensibilité, champ de vision, qualité, plein écran). Les deux sont construits par code (`ConstructeurUI`), et les réglages sont sauvegardés dans `ParametresJeu`.
+- **Lobby en hub 3D** (scène générée) : on se balade avec son personnage. Se tenir dans la zone d'une arène = prêt + vote. Quand tout le monde est dans une zone, il y a un compte à rebours, puis l'arène la plus votée est chargée.
+- `MapData` : fiche d'arène, avec 2 fiches pour l'instant (Arène principale, Terrain d'essai).
+- `JoueurReseau` : pseudo et couleur (le corps est teint), éliminations et morts. Le profil est renvoyé à chaque apparition.
+- `PartieReseau` (multi uniquement) : le premier à 5 éliminations gagne, puis retour au lobby. Le crédit du kill passe par `Health.DernierAttaquant`.
+- `GameManager` : les manches contre l'IA ne s'appliquent qu'en solo, et la pause ne fige plus le temps en multi.
+- `SpawnerEnnemis` : des ennemis apparaissent en solo dans MainScene (il n'y en avait aucun).
+- `MenuEchapSimple` : menu Échap du lobby et des arènes sans menu pause.
+- Affichages provisoires en OnGUI (liste du lobby, scores, victoire) : ils seront remplacés par le vrai HUD en Phase 3.
+- Les outils d'éditeur de la Phase 1 sont fusionnés dans `OutilsReseauEditeur`. Les anciens menus sont retirés.
+
+### Phase 1 (terminée)
+- Supprimer l'ancien prototype (`Scripts/Multi/`, `PlayerMulti`, `BoomerangMulti`) : fait (commit 7d41861).
+- Personnage en cubes restauré (commit 6eb7b06).
 
 ### Phase 1, détail
 **1.1 Solo = host local**

@@ -63,11 +63,28 @@ namespace BoomerangFPS.Player
 
             if (Reseau.AAutorite(this))
             {
+                CompterLeKill();
+
                 var gameManager = BoomerangFPS.Game.GameManager.Instance;
-                if (gameManager != null)
+                if (gameManager != null && gameManager.GereLesManches)
                     gameManager.EnregistrerMortJoueur();        // solo : la manche est perdue, la scène sera rechargée
                 else
                     StartCoroutine(ReapparaitreApresDelai());   // multi : on revient en jeu
+            }
+        }
+
+        /// <summary>Serveur : +1 mort pour moi, +1 kill pour le joueur qui m'a eu (pas de kill pour un suicide).</summary>
+        private void CompterLeKill()
+        {
+            JoueurReseau moi = GetComponent<JoueurReseau>();
+            if (moi != null) moi.AjouterMort();
+
+            GameObject source = health.DernierAttaquant;
+            JoueurReseau tueur = source != null ? source.GetComponentInParent<JoueurReseau>() : null;
+            if (tueur != null && tueur != moi)
+            {
+                tueur.AjouterKill();
+                Debug.Log($"☠️ {tueur.Pseudo} a éliminé {(moi != null ? moi.Pseudo : name)}");
             }
         }
 

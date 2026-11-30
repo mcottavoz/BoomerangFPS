@@ -49,6 +49,12 @@ namespace BoomerangFPS.Game
         public int MancheActuelle => mancheActuelle;
         public bool EnPause => enPause;
 
+        /// <summary>
+        /// Les manches contre l'IA ne s'appliquent qu'en solo. En multi (partie lancée depuis le lobby),
+        /// c'est PartieReseau qui gère la victoire, et un joueur mort réapparaît.
+        /// </summary>
+        public bool GereLesManches => !Reseau.EnLigne || NetworkManagerBoomerang.EstSolo;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -87,7 +93,7 @@ namespace BoomerangFPS.Game
         public void EnregistrerKillJoueur()
         {
             if (!partieEnCours) return;
-            if (!Reseau.AAutorite()) return; // les manches sont décidées par le serveur
+            if (!Reseau.AAutorite() || !GereLesManches) return; // manches : serveur, et solo uniquement
 
             killsJoueur++;
             Debug.Log($"🎯 Kill ! {killsJoueur}/{killsPourGagner}");
@@ -106,7 +112,7 @@ namespace BoomerangFPS.Game
         public void EnregistrerMortJoueur()
         {
             if (!partieEnCours) return;
-            if (!Reseau.AAutorite()) return; // les manches sont décidées par le serveur
+            if (!Reseau.AAutorite() || !GereLesManches) return; // manches : serveur, et solo uniquement
             GagnerManche(false);
         }
 
@@ -193,7 +199,8 @@ namespace BoomerangFPS.Game
         public void TogglePause()
         {
             enPause = !enPause;
-            Time.timeScale = enPause ? 0f : 1f;
+            // En multi, on ne fige pas le temps : les autres joueurs continuent de jouer
+            if (GereLesManches) Time.timeScale = enPause ? 0f : 1f;
 
             Cursor.lockState = enPause
                 ? CursorLockMode.None

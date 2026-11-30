@@ -1,0 +1,418 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Mirror;
+using BoomerangFPS.Game;
+using BoomerangFPS.Network;
+using BoomerangFPS.UI;
+
+namespace BoomerangFPS.EditorTools
+{
+    /// <summary>
+    /// Menu BoomerangFPS → Configurer le projet (Phase 2 : menu, lobby, arènes).
+    /// Relançable sans risque : il refait la configuration à l'identique.
+    ///
+    ///  1. Prefabs réseau (comme en Phase 1) ;
+    ///  2. Fiches d'arènes (MapData) dans Assets/Data/Cartes ;
+    ///  3. NetworkManager PERSISTANT en prefab : Assets/Resources/NetworkManagerBoomerang.prefab ;
+    ///  4. Scène Lobby générée (hub 3D : sol, murs, zones de vote, points d'apparition) ;
+    ///  5. MenuPrincipal reçoit le NetworkManager ; les arènes perdent le leur (il vient du menu) ;
+    ///     les arènes reçoivent les règles multi (PartieReseau) ; MainScene un spawner d'ennemis (solo) ;
+    ///  6. Ordre des scènes du build : Menu, Lobby, arènes.
+    /// </summary>
+    public static class Phase2ConfigurerFlux
+    {
+        private const string SceneMenu = "Assets/Scenes/MenuPrincipal.unity";
+        private const string SceneLobby = "Assets/Scenes/Lobby.unity";
+        private const string SceneArene = "Assets/Scenes/MainScene.unity";
+        private const string SceneTest = "Assets/Scenes/MultiScene.unity";
+
+        private const string DossierCartes = "Assets/Data/Cartes";
+        private const string DossierMateriaux = "Assets/Data/Materiaux";
+        private const string CheminPrefabNM = "Assets/Resources/NetworkManagerBoomerang.prefab";
+
+        private const int LayerSol = 6; // "Ground" : le sol que détecte PlayerMovement
+
+        [MenuItem("BoomerangFPS/Configurer le projet (Phase 2 : menu, lobby, arènes)", priority = 0)]
+        public static void Executer()
+        {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("Phase 2", "Quitte le mode Play d'abord.", "OK");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            var rapport = new StringBuilder();
+            var avertissements = new List<string>();
+
+            try
+            {
+                GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>(OutilsReseauEditeur.CheminPlayer);
+                if (player == null) { Afficher("Phase 2 : Player.prefab introuvable", rapport, avertissements); return; }
+
+                EditorUtility.DisplayProgressBar("Phase 2", "Prefabs réseau", 0.1f);
+                var aSpawner = new List<GameObject>();
+                var effets = new List<GameObject>();
+                OutilsReseauEditeur.PreparerPrefabs(player, aSpawner, effets, rapport, avertissements);
+
+                EditorUtility.DisplayProgressBar("Phase 2", "Fiches d'arènes", 0.25f);
+                List<MapData> cartes = CreerCartes(rapport);
+
+                EditorUtility.DisplayProgressBar("Phase 2", "Scène Lobby", 0.4f);
+                CreerSceneLobby(cartes, rapport);
+
+                EditorUtility.DisplayProgressBar("Phase 2", "NetworkManager persistant", 0.55f);
+                GameObject prefabNM = CreerPrefabNetworkManager(player, aSpawner, effets, cartes, rapport);
+
+                EditorUtility.DisplayProgressBar("Phase 2", "Scènes existantes", 0.7f);
+                PreparerMenu(prefabNM, rapport);
+                PreparerArene(SceneArene, avecSpawnerEnnemis: true, avecMenuEchap: false, rapport, avertissements);
+                PreparerArene(SceneTest, avecSpawnerEnnemis: false, avecMenuEchap: true, rapport, avertissements);
+
+                EditorUtility.DisplayProgressBar("Phase 2", "Scènes du build", 0.9f);
+                ReglerScenesDuBuild(rapport);
+
+                AssetDatabase.SaveAssets();
+                EditorSceneManager.OpenScene(SceneMenu, OpenSceneMode.Single);
+            }
+            catch (System.Exception e)
+            {
+                avertissements.Add("Erreur inattendue : " + e.Message);
+                Debug.LogException(e);
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+
+            Afficher("Phase 2 : configuration terminée", rapport, avertissements);
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  CARTES
+        // ─────────────────────────────────────────────────────────
+
+        private static List<MapData> CreerCartes(StringBuilder rapport)
+        {
+            CreerDossier(DossierCartes);
+            var cartes = new List<MapData>
+            {
+                CarteExistanteOuNouvelle("Carte_ArenePrincipale", "Arène principale", SceneArene, new Color(1f, 0.55f, 0.15f),
+                                         "L'arène d'origine : piliers, caisses et portails."),
+                CarteExistanteOuNouvelle("Carte_TerrainEssai", "Terrain d'essai", SceneTest, new Color(0.3f, 0.7f, 1f),
+                                         "Un grand sol plat, idéal pour tester."),
+            };
+            rapport.AppendLine($"• Arènes : {string.Join(", ", cartes.Select(c => c.nomAffiche))}");
+            return cartes;
+        }
+
+        private static MapData CarteExistanteOuNouvelle(string fichier, string nom, string scene, Color couleur, string description)
+        {
+            string chemin = $"{DossierCartes}/{fichier}.asset";
+            MapData carte = AssetDatabase.LoadAssetAtPath<MapData>(chemin);
+            if (carte != null) return carte; // on garde les réglages que l'utilisateur a pu changer
+
+            carte = ScriptableObject.CreateInstance<MapData>();
+            carte.nomAffiche = nom;
+            carte.scene = scene;
+            carte.couleur = couleur;
+            carte.description = description;
+            AssetDatabase.CreateAsset(carte, chemin);
+            return carte;
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  LOBBY (hub 3D)
+        // ─────────────────────────────────────────────────────────
+
+        private static void CreerSceneLobby(List<MapData> cartes, StringBuilder rapport)
+        {
+            CreerDossier(DossierMateriaux);
+            Material matSol = Materiau("Lobby_Sol", new Color(0.55f, 0.75f, 0.85f));
+            Material matMur = Materiau("Lobby_Mur", new Color(0.35f, 0.38f, 0.45f));
+
+            // Une scène neuve à chaque fois : le lobby est entièrement généré par cet outil
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            foreach (Camera cam in OutilsReseauEditeur.TousLesComposants<Camera>(scene))
+                Object.DestroyImmediate(cam.gameObject); // la caméra est celle du joueur
+
+            var decor = new GameObject("Decor");
+            Cube("Sol", decor.transform, new Vector3(0, -0.5f, 0), new Vector3(30, 1, 30), matSol, LayerSol);
+            Cube("MurNord", decor.transform, new Vector3(0, 1.5f, 15), new Vector3(30, 3, 1), matMur, 0);
+            Cube("MurSud", decor.transform, new Vector3(0, 1.5f, -15), new Vector3(30, 3, 1), matMur, 0);
+            Cube("MurEst", decor.transform, new Vector3(15, 1.5f, 0), new Vector3(1, 3, 30), matMur, 0);
+            Cube("MurOuest", decor.transform, new Vector3(-15, 1.5f, 0), new Vector3(1, 3, 30), matMur, 0);
+            Cube("Pilier", decor.transform, new Vector3(-7, 1.5f, -6), new Vector3(1.5f, 3, 1.5f), matMur, 0);
+            Cube("Pilier", decor.transform, new Vector3(7, 1.5f, -6), new Vector3(1.5f, 3, 1.5f), matMur, 0);
+
+            // Points d'apparition en cercle, côté sud
+            var spawns = new GameObject("PointsApparition");
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * Mathf.PI * 2f / 6f;
+                var p = new GameObject($"Spawn_{i + 1}");
+                p.transform.SetParent(spawns.transform);
+                p.transform.position = new Vector3(Mathf.Cos(a) * 4f, 1.1f, -6f + Mathf.Sin(a) * 4f);
+                p.transform.rotation = Quaternion.LookRotation(Vector3.forward); // regarde les zones
+                p.AddComponent<NetworkStartPosition>();
+            }
+
+            // Zones de vote, côté nord
+            var zones = new GameObject("ZonesArenes");
+            float ecart = 9f;
+            float depart = -ecart * (cartes.Count - 1) / 2f;
+            for (int i = 0; i < cartes.Count; i++)
+                CreerZone(cartes[i], zones.transform, new Vector3(depart + ecart * i, 0.02f, 8f));
+
+            // Logique du lobby (objet réseau de scène) + menu Échap
+            var gestion = new GameObject("LobbyManager");
+            AttribuerSceneId(gestion.AddComponent<NetworkIdentity>());
+            gestion.AddComponent<LobbyManager>();
+            gestion.AddComponent<MenuEchapSimple>();
+            gestion.AddComponent<HUDDebugReseau>(); // viseur, PV, ping
+            gestion.AddComponent<HUDDebugReseau>(); // viseur, PV, ping
+
+            EditorSceneManager.SaveScene(scene, SceneLobby);
+            rapport.AppendLine($"• Scène Lobby générée ({cartes.Count} zones de vote, 6 points d'apparition)");
+        }
+
+        private static void CreerZone(MapData carte, Transform parent, Vector3 position)
+        {
+            const float rayon = 2.5f;
+            var zone = new GameObject($"Zone_{carte.nomAffiche}");
+            zone.transform.SetParent(parent);
+            zone.transform.position = position;
+            zone.AddComponent<ZoneCarte>().Configurer(carte, rayon);
+
+            // Disque coloré au sol (sans collider : on marche dessus)
+            GameObject disque = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disque.name = "Disque";
+            Object.DestroyImmediate(disque.GetComponent<Collider>());
+            disque.transform.SetParent(zone.transform, false);
+            disque.transform.localScale = new Vector3(rayon * 2f, 0.02f, rayon * 2f);
+            disque.GetComponent<Renderer>().sharedMaterial = Materiau($"Zone_{carte.name}", carte.couleur);
+
+            // Nom de l'arène, en 3D au-dessus de la zone
+            var texte = new GameObject("Nom");
+            texte.transform.SetParent(zone.transform, false);
+            texte.transform.localPosition = new Vector3(0, 2.2f, 0);
+            texte.transform.rotation = Quaternion.LookRotation(Vector3.forward); // lisible depuis les points d'apparition
+            var tm = texte.AddComponent<TextMesh>();
+            tm.text = carte.nomAffiche;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.characterSize = 0.12f;
+            tm.fontSize = 64;
+            tm.color = carte.couleur;
+            Font police = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            tm.font = police;
+            texte.GetComponent<MeshRenderer>().sharedMaterial = police.material;
+        }
+
+        private static void Cube(string nom, Transform parent, Vector3 position, Vector3 taille, Material mat, int layer)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = nom;
+            go.layer = layer;
+            go.transform.SetParent(parent);
+            go.transform.position = position;
+            go.transform.localScale = taille;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.ContributeGI);
+        }
+
+        private static Material Materiau(string nom, Color couleur)
+        {
+            string chemin = $"{DossierMateriaux}/{nom}.mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(chemin);
+            if (mat == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, chemin);
+            }
+            mat.color = couleur;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", couleur);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  NETWORKMANAGER PERSISTANT
+        // ─────────────────────────────────────────────────────────
+
+        private static GameObject CreerPrefabNetworkManager(GameObject player, List<GameObject> aSpawner,
+                                                            List<GameObject> effets, List<MapData> cartes, StringBuilder rapport)
+        {
+            CreerDossier("Assets/Resources");
+
+            var go = new GameObject("NetworkManagerBoomerang");
+            try
+            {
+                var kcp = go.AddComponent<kcp2k.KcpTransport>();
+                var nm = go.AddComponent<NetworkManagerBoomerang>();
+                nm.transport = kcp;
+                nm.dontDestroyOnLoad = true;   // vit du menu à la fin de la partie
+                nm.maxConnections = 6;
+                nm.autoCreatePlayer = true;
+                nm.playerSpawnMethod = PlayerSpawnMethod.RoundRobin;
+                nm.playerPrefab = player;
+                nm.spawnPrefabs = aSpawner.Where(p => p != null && p != player && p.GetComponent<NetworkIdentity>() != null)
+                                          .Distinct().ToList();
+                nm.ConfigurerPrefabsEffets(new List<GameObject>(effets));
+                nm.offlineScene = SceneMenu;
+                nm.onlineScene = "";
+                nm.sceneLobby = SceneLobby;
+                nm.sceneSolo = SceneArene;
+                nm.cartes = new List<MapData>(cartes);
+
+                GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, CheminPrefabNM);
+                rapport.AppendLine($"• NetworkManager persistant : {CheminPrefabNM} ({nm.spawnPrefabs.Count} prefabs réseau)");
+                return prefab;
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  SCÈNES EXISTANTES
+        // ─────────────────────────────────────────────────────────
+
+        private static void PreparerMenu(GameObject prefabNM, StringBuilder rapport)
+        {
+            Scene scene = EditorSceneManager.OpenScene(SceneMenu, OpenSceneMode.Single);
+            SupprimerNetworkManagers(scene);
+            PrefabUtility.InstantiatePrefab(prefabNM, scene);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            rapport.AppendLine("• MenuPrincipal : NetworkManager ajouté (il suit le joueur dans toutes les scènes)");
+        }
+
+        private static void PreparerArene(string chemin, bool avecSpawnerEnnemis, bool avecMenuEchap,
+                                          StringBuilder rapport, List<string> avertissements)
+        {
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(chemin) == null)
+            {
+                avertissements.Add($"{chemin} introuvable.");
+                return;
+            }
+
+            Scene scene = EditorSceneManager.OpenScene(chemin, OpenSceneMode.Single);
+            var faits = new List<string>();
+
+            int nm = SupprimerNetworkManagers(scene);
+            if (nm > 0) faits.Add("NetworkManager retiré (il vient du menu)");
+
+            // Joueurs posés à la main : c'est le NetworkManager qui crée les joueurs
+            GameObject prefabPlayer = AssetDatabase.LoadAssetAtPath<GameObject>(OutilsReseauEditeur.CheminPlayer);
+            foreach (Transform t in OutilsReseauEditeur.TousLesComposants<Transform>(scene).ToList())
+            {
+                if (t == null) continue;
+                GameObject g = t.gameObject;
+                if (PrefabUtility.IsOutermostPrefabInstanceRoot(g) && PrefabUtility.GetCorrespondingObjectFromSource(g) == prefabPlayer)
+                {
+                    Object.DestroyImmediate(g);
+                    faits.Add("Player posé dans la scène retiré");
+                }
+            }
+
+            if (OutilsReseauEditeur.TousLesComposants<NetworkStartPosition>(scene).Count == 0)
+                avertissements.Add($"{Path.GetFileNameWithoutExtension(chemin)} : aucun point d'apparition (NetworkStartPosition).");
+
+            // Règles multi + affichage de test
+            if (OutilsReseauEditeur.TousLesComposants<PartieReseau>(scene).Count == 0)
+            {
+                var partie = new GameObject("PartieReseau");
+                AttribuerSceneId(partie.AddComponent<NetworkIdentity>());
+                partie.AddComponent<PartieReseau>();
+                if (avecMenuEchap)
+                {
+                    // Scène de test sans HUD ni menu pause : affichage minimal et menu Échap
+                    partie.AddComponent<HUDDebugReseau>();
+                    partie.AddComponent<MenuEchapSimple>();
+                }
+                faits.Add("règles multi (PartieReseau) ajoutées");
+            }
+
+            if (avecSpawnerEnnemis && OutilsReseauEditeur.TousLesComposants<SpawnerEnnemis>(scene).Count == 0)
+            {
+                GameObject ennemi = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Ennemi.prefab");
+                if (ennemi != null)
+                {
+                    var spawner = new GameObject("SpawnerEnnemis");
+                    spawner.AddComponent<SpawnerEnnemis>().Configurer(ennemi);
+                    faits.Add("apparition d'ennemis en solo ajoutée");
+                }
+            }
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            if (faits.Count > 0)
+                rapport.AppendLine($"• {Path.GetFileNameWithoutExtension(chemin)} : {string.Join(", ", faits.Distinct())}");
+        }
+
+        private static int SupprimerNetworkManagers(Scene scene)
+        {
+            int n = 0;
+            foreach (NetworkManager nm in OutilsReseauEditeur.TousLesComposants<NetworkManager>(scene))
+            {
+                if (nm == null) continue;
+                Object.DestroyImmediate(nm.gameObject);
+                n++;
+            }
+            return n;
+        }
+
+        private static void ReglerScenesDuBuild(StringBuilder rapport)
+        {
+            string[] ordre = { SceneMenu, SceneLobby, SceneArene, SceneTest };
+            EditorBuildSettings.scenes = ordre
+                .Where(s => AssetDatabase.LoadAssetAtPath<SceneAsset>(s) != null)
+                .Select(s => new EditorBuildSettingsScene(s, true))
+                .ToArray();
+            rapport.AppendLine("• Scènes du build : MenuPrincipal (lancement), Lobby, MainScene, MultiScene");
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  OUTILS
+        // ─────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Un objet réseau posé dans une scène a besoin d'un sceneId (identifiant commun au serveur et aux clients).
+        /// Mirror le calcule dans son OnValidate ; on l'appelle directement pour un objet créé par code.
+        /// </summary>
+        private static void AttribuerSceneId(NetworkIdentity identite)
+        {
+            typeof(NetworkIdentity)
+                .GetMethod("SetupIDs", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.Invoke(identite, null);
+        }
+
+        private static void CreerDossier(string chemin)
+        {
+            if (AssetDatabase.IsValidFolder(chemin)) return;
+            string parent = Path.GetDirectoryName(chemin).Replace('\\', '/');
+            CreerDossier(parent);
+            AssetDatabase.CreateFolder(parent, Path.GetFileName(chemin));
+        }
+
+        private static void Afficher(string titre, StringBuilder rapport, List<string> avertissements)
+        {
+            string texte = titre + "\n\n" + rapport;
+            if (avertissements.Count > 0)
+                texte += "\nÀ vérifier :\n• " + string.Join("\n• ", avertissements);
+
+            Debug.Log(texte);
+            foreach (string a in avertissements) Debug.LogWarning("[Phase 2] " + a);
+            EditorUtility.DisplayDialog("BoomerangFPS", texte, "OK");
+        }
+    }
+}

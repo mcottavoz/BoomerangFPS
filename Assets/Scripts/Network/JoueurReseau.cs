@@ -32,6 +32,22 @@ namespace BoomerangFPS.Network
         public Health Health => health;
         public bool EstEnVie => health == null || health.EstEnVie;
 
+        // ─── Profil et score, synchronisés chez tous ───
+        // Le joueur est recréé à chaque changement de scène : son PC renvoie son profil à chaque fois.
+        [SyncVar(hook = nameof(OnPseudoChange))] private string pseudo = "Joueur";
+        [SyncVar(hook = nameof(OnCouleurChange))] private int couleurIndex = 0;
+        [SyncVar] private int kills;
+        [SyncVar] private int morts;
+
+        public string Pseudo => pseudo;
+        public int CouleurIndex => couleurIndex;
+        public Color Couleur => Game.ParametresJeu.Palette[Mathf.Clamp(couleurIndex, 0, Game.ParametresJeu.Palette.Length - 1)];
+        public int Kills => kills;
+        public int Morts => morts;
+
+        /// <summary>Déclenché sur ce PC quand le pseudo ou la couleur d'un joueur change.</summary>
+        public static event Action<JoueurReseau> SurProfilChange;
+
         private void Awake()
         {
             health = GetComponent<Health>();
@@ -45,7 +61,57 @@ namespace BoomerangFPS.Network
         {
             Local = this;
             MasquerTetePourMaCamera();
+            AppliquerFov();
+
+            // Envoie mon profil (pseudo, couleur) au serveur, qui le diffuse à tous
+            if (Reseau.EnLigne)
+                CmdDefinirProfil(Game.ParametresJeu.Pseudo, Game.ParametresJeu.Couleur);
+
             SurJoueurLocalPret?.Invoke(this);
+        }
+
+        public override void OnStartClient() => AppliquerCouleur();
+
+        [Command]
+        private void CmdDefinirProfil(string nouveauPseudo, int nouvelleCouleur)
+        {
+            // Le serveur ne fait pas confiance au client : il nettoie les valeurs
+            pseudo = Game.ParametresJeu.NettoyerPseudo(nouveauPseudo);
+            couleurIndex = Mathf.Clamp(nouvelleCouleur, 0, Game.ParametresJeu.Palette.Length - 1);
+            name = $"Player [{pseudo}]";
+        }
+
+        // ─── Score (serveur) ───
+        public void AjouterKill() { if (Reseau.AAutorite(this)) kills++; }
+        public void AjouterMort() { if (Reseau.AAutorite(this)) morts++; }
+
+        private void OnPseudoChange(string ancien, string nouveau) => SurProfilChange?.Invoke(this);
+
+        private void OnCouleurChange(int ancien, int nouveau)
+        {
+            AppliquerCouleur();
+            SurProfilChange?.Invoke(this);
+        }
+
+        /// <summary>Teint le corps du personnage (objet "Corps") à la couleur du joueur.</summary>
+        private void AppliquerCouleur()
+        {
+            var bloc = new MaterialPropertyBlock();
+            foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.gameObject.name != "Corps") continue;
+                r.GetPropertyBlock(bloc);
+                bloc.SetColor("_BaseColor", Couleur); // shaders URP
+                bloc.SetColor("_Color", Couleur);     // shaders classiques
+                r.SetPropertyBlock(bloc);
+            }
+        }
+
+        /// <summary>Champ de vision choisi dans les options.</summary>
+        private void AppliquerFov()
+        {
+            foreach (Camera cam in GetComponentsInChildren<Camera>(true))
+                cam.fieldOfView = Game.ParametresJeu.Fov;
         }
 
         public override void OnStartServer()
@@ -66,7 +132,7 @@ namespace BoomerangFPS.Network
             if (Reseau.EstControleIci(this))
             {
                 // Hors réseau, OnStartLocalPlayer n'est jamais appelé
-                if (!Reseau.EnLigne) MasquerTetePourMaCamera();
+                if (!Reseau.EnLigne) { MasquerTetePourMaCamera(); AppliquerFov(); }
                 return;
             }
             DesactiverComposantsLocaux();
