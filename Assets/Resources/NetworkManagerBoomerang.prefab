@@ -1,0 +1,127 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3671239654746254861
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1445167185477706221}
+  - component: {fileID: 6903421491887924919}
+  - component: {fileID: 4049184536266782019}
+  m_Layer: 0
+  m_Name: NetworkManagerBoomerang
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1445167185477706221
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3671239654746254861}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6903421491887924919
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3671239654746254861}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b0fecffa3f624585964b0d0eb21b18e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Mirror.Transports::kcp2k.KcpTransport
+  port: 7777
+  DualMode: 1
+  NoDelay: 1
+  Interval: 10
+  Timeout: 10000
+  RecvBufferSize: 7361536
+  SendBufferSize: 7361536
+  FastResend: 2
+  ReceiveWindowSize: 4096
+  SendWindowSize: 4096
+  MaxRetransmit: 40
+  MaximizeSocketBuffers: 1
+  ReliableMaxMessageSize: 297433
+  UnreliableMaxMessageSize: 1194
+  debugLog: 0
+  statisticsGUI: 0
+  statisticsLog: 0
+--- !u!114 &4049184536266782019
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3671239654746254861}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 045297a076c07e347a4aa09a12cc6fb4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Network.NetworkManagerBoomerang
+  dontDestroyOnLoad: 1
+  runInBackground: 1
+  headlessStartMode: 0
+  editorAutoStart: 0
+  sendRate: 60
+  offlineScene: Assets/Scenes/MenuPrincipal.unity
+  onlineScene: 
+  offlineSceneLoadDelay: 0
+  transport: {fileID: 6903421491887924919}
+  networkAddress: localhost
+  maxConnections: 6
+  disconnectInactiveConnections: 0
+  disconnectInactiveTimeout: 60
+  authenticator: {fileID: 0}
+  playerPrefab: {fileID: 9121712861844031564, guid: 108727a0ca8544f42be6d5588b525a2b, type: 3}
+  autoCreatePlayer: 1
+  playerSpawnMethod: 1
+  spawnPrefabs:
+  - {fileID: 1352931066894214442, guid: 0cb64da8b68eb7c4aa49f4cc02ca6db7, type: 3}
+  - {fileID: 6762603614584422029, guid: cb5b39c73fd1d3546a37a33c75a44f3d, type: 3}
+  - {fileID: 3779457653175440080, guid: 505669de31674d341bdc92cc1734bb93, type: 3}
+  - {fileID: 8673672910382743182, guid: d75d003d9bb59c744afe7f1d246cd958, type: 3}
+  - {fileID: 471945688661947061, guid: 6f375c44b6899bc4a9a9b795ed26ab2b, type: 3}
+  - {fileID: 7285920171175664285, guid: 5667f30e794d0ed4da86383ebcac182a, type: 3}
+  - {fileID: 645648907869895510, guid: a01e538b692a12548a578cb3123203fb, type: 3}
+  exceptionsDisconnect: 1
+  snapshotSettings:
+    bufferTimeMultiplier: 2
+    bufferLimit: 32
+    catchupNegativeThreshold: -1
+    catchupPositiveThreshold: 1
+    catchupSpeed: 0.019999999552965164
+    slowdownSpeed: 0.03999999910593033
+    driftEmaDuration: 1
+    dynamicAdjustment: 1
+    dynamicAdjustmentTolerance: 1
+    deliveryTimeEmaDuration: 2
+  evaluationMethod: 0
+  evaluationInterval: 3
+  timeInterpolationGui: 0
+  sceneLobby: Assets/Scenes/Lobby.unity
+  sceneSolo: Assets/Scenes/MainScene.unity
+  cartes:
+  - {fileID: 11400000, guid: 06765704fd60d9544833ab92429224f5, type: 2}
+  - {fileID: 11400000, guid: 6c63f6b595f1af543b4f18c155fc626f, type: 2}
+  prefabsEffets:
+  - {fileID: 3278310719362517669, guid: 5433850295592854b854b86fc5efa1f6, type: 3}
+  - {fileID: 259738380312400014, guid: a8dff60d4f4ccaf4a81bd15e02154fef, type: 3}
+  - {fileID: 2415662636003370415, guid: 0ee2cf5cf2142224d9ee2a29fe07f414, type: 3}
+  - {fileID: 6891814479686107225, guid: d9fcdf4e1fd5b674abd3a9551d24dcbe, type: 3}
+  - {fileID: 3505060434696034883, guid: 2cfc3848ca4c5ca45a74f1fee1f0ac61, type: 3}
