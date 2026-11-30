@@ -62,16 +62,24 @@ namespace BoomerangFPS.EditorTools
                 OutilsReseauEditeur.PreparerPrefabs(player, aSpawner, effets, rapport, avertissements);
 
                 EditorUtility.DisplayProgressBar("Phase 2", "Fiches d'arènes", 0.25f);
-                List<MapData> cartes = CreerCartes(rapport);
+                List<MapData> cartesCreees = CreerCartes(rapport);
+                AssetDatabase.SaveAssets();
+
+                // Ouvrir ou créer une scène décharge de la mémoire les assets qu'elle n'utilise pas :
+                // les objets ci-dessus deviendraient "détruits". On garde donc leurs CHEMINS,
+                // et on les recharge après chaque changement de scène.
+                List<string> cheminsCartes = Chemins(cartesCreees);
+                List<string> cheminsSpawn = Chemins(aSpawner);
+                List<string> cheminsEffets = Chemins(effets);
 
                 EditorUtility.DisplayProgressBar("Phase 2", "Scène Lobby", 0.4f);
-                CreerSceneLobby(cartes, rapport);
+                CreerSceneLobby(cheminsCartes, rapport);
 
                 EditorUtility.DisplayProgressBar("Phase 2", "NetworkManager persistant", 0.55f);
-                GameObject prefabNM = CreerPrefabNetworkManager(player, aSpawner, effets, cartes, rapport);
+                CreerPrefabNetworkManager(cheminsSpawn, cheminsEffets, cheminsCartes, rapport);
 
                 EditorUtility.DisplayProgressBar("Phase 2", "Scènes existantes", 0.7f);
-                PreparerMenu(prefabNM, rapport);
+                PreparerMenu(rapport);
                 PreparerArene(SceneArene, avecSpawnerEnnemis: true, avecMenuEchap: false, rapport, avertissements);
                 PreparerArene(SceneTest, avecSpawnerEnnemis: false, avecMenuEchap: true, rapport, avertissements);
 
@@ -131,14 +139,17 @@ namespace BoomerangFPS.EditorTools
         //  LOBBY (hub 3D)
         // ─────────────────────────────────────────────────────────
 
-        private static void CreerSceneLobby(List<MapData> cartes, StringBuilder rapport)
+        private static void CreerSceneLobby(List<string> cheminsCartes, StringBuilder rapport)
         {
             CreerDossier(DossierMateriaux);
-            Material matSol = Materiau("Lobby_Sol", new Color(0.55f, 0.75f, 0.85f));
-            Material matMur = Materiau("Lobby_Mur", new Color(0.35f, 0.38f, 0.45f));
 
             // Une scène neuve à chaque fois : le lobby est entièrement généré par cet outil
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+
+            // Chargés APRÈS la création de la scène (voir Executer)
+            List<MapData> cartes = Charger<MapData>(cheminsCartes);
+            Material matSol = Materiau("Lobby_Sol", new Color(0.55f, 0.75f, 0.85f));
+            Material matMur = Materiau("Lobby_Mur", new Color(0.35f, 0.38f, 0.45f));
             foreach (Camera cam in OutilsReseauEditeur.TousLesComposants<Camera>(scene))
                 Object.DestroyImmediate(cam.gameObject); // la caméra est celle du joueur
 
@@ -247,10 +258,15 @@ namespace BoomerangFPS.EditorTools
         //  NETWORKMANAGER PERSISTANT
         // ─────────────────────────────────────────────────────────
 
-        private static GameObject CreerPrefabNetworkManager(GameObject player, List<GameObject> aSpawner,
-                                                            List<GameObject> effets, List<MapData> cartes, StringBuilder rapport)
+        private static void CreerPrefabNetworkManager(List<string> cheminsSpawn, List<string> cheminsEffets,
+                                                      List<string> cheminsCartes, StringBuilder rapport)
         {
             CreerDossier("Assets/Resources");
+
+            GameObject player = AssetDatabase.LoadAssetAtPath<GameObject>(OutilsReseauEditeur.CheminPlayer);
+            List<GameObject> aSpawner = Charger<GameObject>(cheminsSpawn);
+            List<GameObject> effets = Charger<GameObject>(cheminsEffets);
+            List<MapData> cartes = Charger<MapData>(cheminsCartes);
 
             var go = new GameObject("NetworkManagerBoomerang");
             try
@@ -272,9 +288,8 @@ namespace BoomerangFPS.EditorTools
                 nm.sceneSolo = SceneArene;
                 nm.cartes = new List<MapData>(cartes);
 
-                GameObject prefab = PrefabUtility.SaveAsPrefabAsset(go, CheminPrefabNM);
+                PrefabUtility.SaveAsPrefabAsset(go, CheminPrefabNM);
                 rapport.AppendLine($"• NetworkManager persistant : {CheminPrefabNM} ({nm.spawnPrefabs.Count} prefabs réseau)");
-                return prefab;
             }
             finally
             {
@@ -286,9 +301,10 @@ namespace BoomerangFPS.EditorTools
         //  SCÈNES EXISTANTES
         // ─────────────────────────────────────────────────────────
 
-        private static void PreparerMenu(GameObject prefabNM, StringBuilder rapport)
+        private static void PreparerMenu(StringBuilder rapport)
         {
             Scene scene = EditorSceneManager.OpenScene(SceneMenu, OpenSceneMode.Single);
+            GameObject prefabNM = AssetDatabase.LoadAssetAtPath<GameObject>(CheminPrefabNM); // après l'ouverture de la scène
             SupprimerNetworkManagers(scene);
             PrefabUtility.InstantiatePrefab(prefabNM, scene);
             EditorSceneManager.MarkSceneDirty(scene);
@@ -395,6 +411,12 @@ namespace BoomerangFPS.EditorTools
                 .GetMethod("SetupIDs", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 ?.Invoke(identite, null);
         }
+
+        private static List<string> Chemins<T>(IEnumerable<T> assets) where T : Object =>
+            assets.Where(a => a != null).Select(AssetDatabase.GetAssetPath).Where(p => !string.IsNullOrEmpty(p)).ToList();
+
+        private static List<T> Charger<T>(IEnumerable<string> chemins) where T : Object =>
+            chemins.Select(AssetDatabase.LoadAssetAtPath<T>).Where(a => a != null).ToList();
 
         private static void CreerDossier(string chemin)
         {
