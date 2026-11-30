@@ -55,6 +55,16 @@ namespace BoomerangFPS.Boomerang
         [SyncVar] private int indexVisuelFeu = -1;   // index dans le catalogue d'effets (flammes attachées)
         [SyncVar] private bool enVol;
 
+        // Qui a lancé ce boomerang (netId du joueur) : le HUD de son propriétaire peut le pointer
+        [SyncVar] private uint netIdLanceur;
+        public uint NetIdLanceur => netIdLanceur;
+        public bool EnVol => enVol;
+
+        /// <summary>Boomerangs présents (sur chaque PC).</summary>
+        public static readonly List<BoomerangProjectile> Actifs = new List<BoomerangProjectile>();
+        private void OnEnable() => Actifs.Add(this);
+        private void OnDisable() => Actifs.Remove(this);
+
         // ─── État (serveur) ───
         private Rigidbody rb;
         private TrailRenderer trail;
@@ -133,6 +143,7 @@ namespace BoomerangFPS.Boomerang
         {
             proprietaire = lanceur;
             transform.position = position;
+            netIdLanceur = lanceur != null && lanceur.TryGetComponent(out NetworkIdentity id) ? id.netId : 0;
             positionLancement = position;
             directionVol = direction.normalized;
             onRecuperation = callbackRecuperation;
@@ -555,6 +566,7 @@ namespace BoomerangFPS.Boomerang
         {
             proprietaire = lanceur;
             transform.position = position;
+            netIdLanceur = lanceur != null && lanceur.TryGetComponent(out NetworkIdentity id) ? id.netId : 0;
             positionLancement = position;
             directionVol = direction.normalized;
             phase = Phase.Aller;

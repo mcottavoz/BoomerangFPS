@@ -11,8 +11,34 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 |---|---|
 | 0. Sécurité | Presque fini (reste le rangement des dossiers, fait au fil de la Phase 1) |
 | 1. Base unifiée | **Terminée** : solo testé, test à 2 réussi le 2026-11-30 |
-| 2. Flux de jeu | Codée (compile sans erreur), **à configurer et tester dans Unity** |
-| 3 à 7 | À faire |
+| 2. Flux de jeu | Configurée dans Unity (outil passé le 2026-11-30), **parcours complet à tester** |
+| 3. HUD complet | Codée (compile sans erreur), **à configurer et tester dans Unity** |
+| 4 à 7 | À faire |
+
+### Phase 3 : HUD
+**À faire dans Unity :** relancer **BoomerangFPS → Configurer le projet (Phases 2-3 : menu, lobby, arènes, HUD)**. L'outil retire l'ancien HUD des scènes.
+
+**Ce qui a été fait**
+- `HUDJeu` : HUD unique construit par code, créé une fois pour tout le jeu, visible dès qu'un joueur local existe. Il contient :
+  - pseudo et barre de vie (avec une « barre retard » qui montre les PV qu'on vient de perdre) ;
+  - viseur qui s'écarte pendant la charge, jauge de charge, hit-marker (rouge sur une élimination) ;
+  - état du boomerang, et un repère autour du viseur qui pointe vers TON boomerang en vol ;
+  - 3 cases de spells (couleur du spell, malus assombris) ;
+  - indicateurs rouges de la direction des dégâts reçus ;
+  - annonces au centre (« Premier à 5 éliminations ! », « Manche 2 », victoire) et infos de partie en haut ;
+  - fil des éliminations (haut droite) ;
+  - écran de mort (« par X », compte à rebours de réapparition) ;
+  - tableau des scores (Tab : élim., morts, ping) et écran de fin avec le MVP.
+- `EtiquettesJoueurs` : pseudo et barre de vie au-dessus des autres joueurs.
+- `EvenementsJeu` : le gameplay annonce les événements, le HUD écoute. **Aucun script de gameplay ne référence l'UI.**
+  - Exception : le `GameManager` solo garde ses écrans de pause et de victoire existants.
+- Réseau :
+  - `TargetRpc` vers la victime (direction des dégâts) et vers l'attaquant (hit-marker), regroupés pour ne pas envoyer de message à chaque frame de brûlure ;
+  - `MessageElimination` diffusé à tous ;
+  - ping de chaque joueur envoyé par le serveur ;
+  - chaque boomerang sait qui l'a lancé (`netIdLanceur`).
+- Supprimés : `HUDManager`, `LiaisonJoueurLocal`, `HUDDebugReseau`, l'OnGUI de `PartieReseau`. `PlayerDeath` n'affiche plus rien lui-même.
+- Reste provisoire en OnGUI : la liste du lobby (`LobbyManager`) et le menu Échap simple.
 
 ### Phase 2 : flux de jeu
 **À faire dans Unity**

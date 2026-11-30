@@ -123,6 +123,7 @@ namespace BoomerangFPS.Network
         {
             base.OnStartClient();
             NetworkClient.ReplaceHandler<MessageEffet>(EffetsReseau.SurMessage);
+            NetworkClient.ReplaceHandler<MessageElimination>(MessagesJeu.SurElimination);
         }
 
         public override void OnClientDisconnect()

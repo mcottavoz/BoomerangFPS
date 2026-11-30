@@ -107,6 +107,52 @@ namespace BoomerangFPS.Network
             }
         }
 
+        // ─────────────────────────────────────────────────────────
+        //  SIGNAUX POUR LE HUD (le serveur prévient le PC concerné)
+        // ─────────────────────────────────────────────────────────
+
+        [SyncVar] private int pingMs;
+        public int PingMs => pingMs;
+        private float prochainPing;
+
+        // Limite d'envoi : une brûlure inflige des dégâts à chaque frame, on regroupe
+        private float prochainSignalDegats, prochainSignalTouche;
+        private float degatsCumules;
+
+        [ServerCallback]
+        private void Update()
+        {
+            if (Time.time < prochainPing || netIdentity == null || connectionToClient == null) return;
+            prochainPing = Time.time + 1f;
+            pingMs = Mathf.RoundToInt((float)(connectionToClient.rtt * 1000.0));
+        }
+
+        /// <summary>Serveur : ce joueur a reçu des dégâts venant de cette position.</summary>
+        public void SignalerDegatsRecus(Vector3 source, float montant)
+        {
+            degatsCumules += montant;
+            if (Time.time < prochainSignalDegats) return;
+            prochainSignalDegats = Time.time + 0.15f;
+
+            float total = degatsCumules;
+            degatsCumules = 0f;
+            if (Reseau.EnLigne && netIdentity != null && connectionToClient != null) TargetDegatsRecus(source, total);
+            else if (!Reseau.EnLigne) Game.EvenementsJeu.SignalerDegatsRecus(source, total);
+        }
+
+        /// <summary>Serveur : ce joueur a touché quelqu'un.</summary>
+        public void SignalerTouche(bool elimine)
+        {
+            if (!elimine && Time.time < prochainSignalTouche) return;
+            prochainSignalTouche = Time.time + 0.1f;
+
+            if (Reseau.EnLigne && netIdentity != null && connectionToClient != null) TargetTouche(elimine);
+            else if (!Reseau.EnLigne) Game.EvenementsJeu.SignalerTouche(elimine);
+        }
+
+        [TargetRpc] private void TargetDegatsRecus(Vector3 source, float montant) => Game.EvenementsJeu.SignalerDegatsRecus(source, montant);
+        [TargetRpc] private void TargetTouche(bool elimine) => Game.EvenementsJeu.SignalerTouche(elimine);
+
         /// <summary>Champ de vision choisi dans les options.</summary>
         private void AppliquerFov()
         {

@@ -84,6 +84,21 @@ namespace BoomerangFPS
             }
 
             NotifierChangement(ancien, pvActuels);
+            SignalerAuxJoueurs(source, degats);
+        }
+
+        /// <summary>
+        /// Serveur : prévient la victime (indicateur de direction des dégâts)
+        /// et l'attaquant (hit-marker) s'il s'agit de joueurs.
+        /// </summary>
+        private void SignalerAuxJoueurs(GameObject source, float degats)
+        {
+            JoueurReseau victime = GetComponent<JoueurReseau>();
+            Vector3 positionSource = source != null ? source.transform.position : transform.position;
+            if (victime != null) victime.SignalerDegatsRecus(positionSource, degats);
+
+            JoueurReseau attaquant = source != null ? source.GetComponentInParent<JoueurReseau>() : null;
+            if (attaquant != null && attaquant != victime) attaquant.SignalerTouche(!EstEnVie);
         }
 
         /// <summary>Soigne cet objet d'un certain montant (serveur uniquement).</summary>
@@ -131,9 +146,36 @@ namespace BoomerangFPS
                 Mourir();
         }
 
+        private Game.InfosElimination DecrireElimination()
+        {
+            JoueurReseau victime = GetComponent<JoueurReseau>();
+            JoueurReseau tueur = DernierAttaquant != null ? DernierAttaquant.GetComponentInParent<JoueurReseau>() : null;
+            if (tueur == victime) tueur = null; // pas de kill pour soi-même
+
+            return new Game.InfosElimination
+            {
+                tueur = tueur != null ? tueur.Pseudo : "",
+                couleurTueur = tueur != null ? tueur.CouleurIndex : -1,
+                victime = victime != null ? victime.Pseudo : NomLisible(gameObject.name),
+                couleurVictime = victime != null ? victime.CouleurIndex : -1,
+            };
+        }
+
+        /// <summary>"Ennemi(Clone)" → "Ennemi".</summary>
+        private static string NomLisible(string nom)
+        {
+            int i = nom.IndexOf('(');
+            return (i > 0 ? nom.Substring(0, i) : nom).Trim();
+        }
+
         private void Mourir()
         {
             Debug.Log($"💀 {gameObject.name} est mort !");
+
+            // Serveur : annonce l'élimination à tous (fil des éliminations)
+            if (Reseau.AAutorite(this))
+                MessagesJeu.DiffuserElimination(DecrireElimination());
+
             surMort?.Invoke();
 
             // Ne désactive PAS le joueur (la caméra est enfant du Player !)

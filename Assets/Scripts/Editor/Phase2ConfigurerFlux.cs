@@ -38,7 +38,7 @@ namespace BoomerangFPS.EditorTools
 
         private const int LayerSol = 6; // "Ground" : le sol que détecte PlayerMovement
 
-        [MenuItem("BoomerangFPS/Configurer le projet (Phase 2 : menu, lobby, arènes)", priority = 0)]
+        [MenuItem("BoomerangFPS/Configurer le projet (Phases 2-3 : menu, lobby, arènes, HUD)", priority = 0)]
         public static void Executer()
         {
             if (EditorApplication.isPlaying)
@@ -186,8 +186,6 @@ namespace BoomerangFPS.EditorTools
             AttribuerSceneId(gestion.AddComponent<NetworkIdentity>());
             gestion.AddComponent<LobbyManager>();
             gestion.AddComponent<MenuEchapSimple>();
-            gestion.AddComponent<HUDDebugReseau>(); // viseur, PV, ping
-            gestion.AddComponent<HUDDebugReseau>(); // viseur, PV, ping
 
             EditorSceneManager.SaveScene(scene, SceneLobby);
             rapport.AppendLine($"• Scène Lobby générée ({cartes.Count} zones de vote, 6 points d'apparition)");
@@ -351,8 +349,7 @@ namespace BoomerangFPS.EditorTools
                 partie.AddComponent<PartieReseau>();
                 if (avecMenuEchap)
                 {
-                    // Scène de test sans HUD ni menu pause : affichage minimal et menu Échap
-                    partie.AddComponent<HUDDebugReseau>();
+                    // Scène de test sans menu pause : menu Échap minimal
                     partie.AddComponent<MenuEchapSimple>();
                 }
                 faits.Add("règles multi (PartieReseau) ajoutées");
@@ -369,10 +366,33 @@ namespace BoomerangFPS.EditorTools
                 }
             }
 
+            // Phase 3 : l'ancien HUD de la scène est remplacé par le HUD unique (HUDJeu, créé par code)
+            foreach (string ancien in new[] { "CanvasHUD", "CanvasMort", "LiaisonJoueurLocal" })
+            {
+                foreach (GameObject racine in scene.GetRootGameObjects())
+                {
+                    if (racine.name != ancien) continue;
+                    Object.DestroyImmediate(racine);
+                    faits.Add($"ancien {ancien} retiré");
+                }
+            }
+            int manquants = SupprimerScriptsManquants(scene);
+            if (manquants > 0) faits.Add($"{manquants} script(s) supprimé(s) retiré(s) des objets");
+
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             if (faits.Count > 0)
                 rapport.AppendLine($"• {Path.GetFileNameWithoutExtension(chemin)} : {string.Join(", ", faits.Distinct())}");
+        }
+
+        /// <summary>Retire les composants dont le script a été supprimé ("Missing Script").</summary>
+        private static int SupprimerScriptsManquants(Scene scene)
+        {
+            int n = 0;
+            foreach (GameObject racine in scene.GetRootGameObjects())
+                foreach (Transform t in racine.GetComponentsInChildren<Transform>(true))
+                    n += GameObjectUtility.RemoveMonoBehavioursWithMissingScript(t.gameObject);
+            return n;
         }
 
         private static int SupprimerNetworkManagers(Scene scene)

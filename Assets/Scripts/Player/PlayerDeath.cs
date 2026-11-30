@@ -16,7 +16,6 @@ namespace BoomerangFPS.Player
     public class PlayerDeath : NetworkBehaviour
     {
         [Header("=== Références ===")]
-        [SerializeField] private GameObject canvasMort;
         [SerializeField] private PlayerMovement scriptMouvement;
         [SerializeField] private BoomerangLauncher scriptLancer;
 
@@ -29,33 +28,22 @@ namespace BoomerangFPS.Player
 
         private Health health;
 
+        // État lisible par le HUD (l'écran de mort est affiché par le HUD, pas par ce script)
         public bool EstMort { get; private set; }
+        public float DebutMort { get; private set; }
+        public float DelaiReapparition => delaiReapparition;
 
         private void Awake()
         {
             health = GetComponent<Health>();
             health.surMort.AddListener(SurMort);
-
-            if (canvasMort != null)
-                canvasMort.SetActive(false);
-        }
-
-        /// <summary>
-        /// Donne l'écran de mort de la scène au joueur.
-        /// Le joueur est un prefab créé par le réseau : il ne peut pas référencer
-        /// un objet de la scène dans l'Inspector, on le lui passe donc à l'apparition.
-        /// </summary>
-        public void DefinirCanvasMort(GameObject canvas)
-        {
-            canvasMort = canvas;
-            if (canvasMort != null)
-                canvasMort.SetActive(false);
         }
 
         // Appelé sur le serveur ET sur chaque client (événement de Health)
         private void SurMort()
         {
             EstMort = true;
+            DebutMort = Time.time;
             Debug.Log("💀 Le joueur est mort !");
 
             if (Reseau.EstControleIci(this))
@@ -97,14 +85,6 @@ namespace BoomerangFPS.Player
             // Désactive aussi PlayerLook pour stopper la caméra
             PlayerLook look = GetComponent<PlayerLook>();
             if (look != null) look.enabled = false;
-
-            // Libère le curseur
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-
-            // Affiche l'écran de mort
-            if (canvasMort != null)
-                canvasMort.SetActive(true);
         }
 
         // ─────────────────────────────────────────────────────────
@@ -154,9 +134,6 @@ namespace BoomerangFPS.Player
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
-
-            if (canvasMort != null)
-                canvasMort.SetActive(false);
 
             Debug.Log("✨ Réapparition !");
         }
