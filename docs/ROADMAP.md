@@ -12,8 +12,48 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 | 0. Sécurité | Presque fini (reste le rangement des dossiers, fait au fil de la Phase 1) |
 | 1. Base unifiée | **Terminée** : solo testé, test à 2 réussi le 2026-11-30 |
 | 2. Flux de jeu | Configurée dans Unity (outil passé le 2026-11-30), **parcours complet à tester** |
-| 3. HUD complet | Codée (compile sans erreur), **à configurer et tester dans Unity** |
-| 4 à 7 | À faire |
+| 3. HUD complet | Outil passé le 2026-11-30, **à tester en jeu** |
+| 4. Arènes | Codée (compile sans erreur), **à générer et tester dans Unity** |
+| 5 à 7 | À faire |
+
+### Phase 4 : arènes (2026-11-30)
+**À faire dans Unity :** Ctrl+R, puis **BoomerangFPS → Configurer le projet (Phases 2-4 : menu, lobby, arènes, HUD)**. Les 3 arènes sont générées si elles n'existent pas encore. **BoomerangFPS → Régénérer les 3 arènes** les refait de zéro, et efface les retouches faites à la main.
+
+**Ce qui a été fait**
+- **Pièges synchronisés sans réseau :**
+  - Chaque piège calcule sa position à partir de l'horloge commune (`Reseau.Temps` = `NetworkTime.time`, ou le temps du jeu en solo, qui s'arrête à la pause). Aucun NetworkIdentity n'est nécessaire.
+  - Les dégâts sont décidés par le serveur : il regarde qui est dans la zone dangereuse (`Physics.OverlapBox`). C'est plus fiable que `OnTriggerEnter` pour les joueurs distants.
+- `PiegeBase` est la base commune : nom affiché dans le fil des éliminations (« Pics → Joueur »), décalage dans le cycle et teinte par `MaterialPropertyBlock`.
+- Pièges et éléments :
+  - **Pics** : le socle clignote en rouge avant la sortie.
+  - **Mur écraseur** : il clignote avant de foncer.
+  - **Plateforme mobile** : elle transporte le joueur sans `SetParent`. `PlayerMovement` suit le mouvement de ce qu'il a sous les pieds.
+  - **Balayeur** : une barre tourne à hauteur des jambes, il faut sauter par-dessus.
+  - **Tremplin** : propulsion appliquée par le PC du joueur, avec `PlayerMovement.Propulser`.
+  - **Zone mortelle / lave** : réécrite, compatible avec MainScene.
+- **Kit** `Assets/Prefabs/Kit` : Kit_Pics, Kit_Ecraseur, Kit_Plateforme, Kit_Balayeur, Kit_Tremplin, Kit_Portail. On peut les glisser dans n'importe quelle scène.
+- **3 arènes générées** par `Phase4Arenes` :
+  - **La Fosse** (sable) : tour centrale cernée de pics, coins en hauteur, écraseurs sur les flancs.
+  - **Le Volcan** : îles au-dessus de la lave, plateformes mobiles, ponts balayés, portails, perchoir atteint par tremplins.
+  - **Le Moulin** : octogone, grand balayeur central, estrades atteintes par tremplins, plateformes en hauteur.
+  - Chacune a 6 apparitions, des livres, PartieReseau, le menu Échap, des ennemis en solo, un NavMesh cuit (`Assets/Data/NavMesh`), une zone de vide sous la carte, et sa lumière et son ambiance.
+- **Fiches d'arènes (MapData) utilisées partout :**
+  - toutes les fiches de `Assets/Data/Cartes`, triées par `ordre`, sont prises en compte ;
+  - elles servent pour les zones de vote du lobby (rangées de 3), le choix de l'arène en solo (menu) et les scènes du build ;
+  - pour ajouter une arène : créer une scène et une fiche, puis relancer l'outil.
+- **Mode survie** : en solo dans une arène sans GameManager, les ennemis réapparaissent et les éliminations sont comptées.
+
+### Interface (2026-11-30)
+- `ThemeUI` : couleurs et sprites générés par code (coins arrondis, cercle, dégradés, vignette).
+- `ConstructeurUI` restylé : survol animé (`EffetBouton`) et apparition en fondu (`ApparitionPanneau`).
+- **Menu principal** reconstruit :
+  - fond 3D animé (`DecorMenu3D`) ;
+  - titre et gros boutons à gauche ;
+  - panneau Jouer : profil, solo avec choix de l'arène, multijoueur ;
+  - astuces qui défilent.
+- `PanneauOptions` partagé : disponible aussi en jeu dans le **menu Échap** (vraie UI). Le FOV s'applique en direct.
+- **Lobby** : `HUDLobby` remplace l'OnGUI (liste des joueurs et de leurs votes, IP de l'hôte, compte à rebours).
+- HUD aux blocs arrondis avec liseré orange.
 
 ### Phase 3 : HUD
 **À faire dans Unity :** relancer **BoomerangFPS → Configurer le projet (Phases 2-3 : menu, lobby, arènes, HUD)**. L'outil retire l'ancien HUD des scènes.
@@ -38,7 +78,7 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
   - ping de chaque joueur envoyé par le serveur ;
   - chaque boomerang sait qui l'a lancé (`netIdLanceur`).
 - Supprimés : `HUDManager`, `LiaisonJoueurLocal`, `HUDDebugReseau`, l'OnGUI de `PartieReseau`. `PlayerDeath` n'affiche plus rien lui-même.
-- Reste provisoire en OnGUI : la liste du lobby (`LobbyManager`) et le menu Échap simple.
+- (Remplacés depuis par une vraie UI : la liste du lobby et le menu Échap simple.)
 
 ### Phase 2 : flux de jeu
 **À faire dans Unity**
