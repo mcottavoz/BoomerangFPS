@@ -58,6 +58,22 @@ namespace BoomerangFPS.Player
         private float dernierAppuiSaut = -999f;        // pour le Jump Buffer
         private bool estAuSol = false;
 
+        // === Élan horizontal (tremplins) : s'ajoute aux touches, puis s'estompe ===
+        private Vector3 elan = Vector3.zero;
+        private float finImpulsion = -1f; // juste après une propulsion, on ignore le sol
+
+        /// <summary>
+        /// Propulse le joueur (tremplin). Y = vitesse vers le haut, X/Z = élan horizontal.
+        /// À appeler uniquement sur le PC qui contrôle ce joueur.
+        /// </summary>
+        public void Propulser(Vector3 vitesse)
+        {
+            velociteVerticale.y = vitesse.y;
+            elan = new Vector3(vitesse.x, 0f, vitesse.z);
+            derniereFoisAuSol = -999f; // pas de "coyote time" juste après
+            finImpulsion = Time.time + 0.15f;
+        }
+
         // === Ralentissement (lenteur, gel) ===
         private float multiplicateurRalenti = 1f;
         private float finRalentissement = -1f;
@@ -98,8 +114,24 @@ namespace BoomerangFPS.Player
         private void Update()
         {
             VerifierSol();
+            SuivrePlateforme();
             GererDeplacementHorizontal();
             GererSautEtGravite();
+        }
+
+        /// <summary>
+        /// Debout sur une plateforme mobile : on bouge avec elle.
+        /// (Les plateformes se mettent à jour avant les joueurs : voir PiegeBase.)
+        /// </summary>
+        private void SuivrePlateforme()
+        {
+            if (!estAuSol) return;
+            if (!Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 0.8f,
+                                 groundLayer, QueryTriggerInteraction.Ignore)) return;
+
+            var plateforme = hit.collider.GetComponentInParent<Arena.PlateformeMovante>();
+            if (plateforme != null && plateforme.Deplacement != Vector3.zero)
+                characterController.Move(plateforme.Deplacement);
         }
 
         /// <summary>
@@ -109,7 +141,8 @@ namespace BoomerangFPS.Player
         private void VerifierSol()
         {
             Vector3 positionVerification = transform.position + groundCheckOffset;
-            estAuSol = Physics.CheckSphere(positionVerification, groundCheckRadius, groundLayer);
+            estAuSol = Time.time >= finImpulsion
+                       && Physics.CheckSphere(positionVerification, groundCheckRadius, groundLayer, QueryTriggerInteraction.Ignore);
 
             if (estAuSol)
             {
@@ -124,7 +157,11 @@ namespace BoomerangFPS.Player
         {
             Vector2 input = moveAction.ReadValue<Vector2>();
             Vector3 direction = transform.right * input.x + transform.forward * input.y;
-            characterController.Move(direction * vitesseMarche * MultiplicateurVitesse * Time.deltaTime);
+
+            // L'élan d'un tremplin s'estompe vite au sol, lentement en l'air
+            elan = Vector3.MoveTowards(elan, Vector3.zero, (estAuSol ? 25f : 3f) * Time.deltaTime);
+
+            characterController.Move((direction * vitesseMarche * MultiplicateurVitesse + elan) * Time.deltaTime);
         }
 
         /// <summary>

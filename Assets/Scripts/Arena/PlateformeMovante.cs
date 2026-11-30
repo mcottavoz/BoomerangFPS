@@ -3,101 +3,55 @@ using UnityEngine;
 namespace BoomerangFPS.Arena
 {
     /// <summary>
-    /// Plateforme qui se déplace entre 2 points en boucle.
-    /// Peut transporter les joueurs et les ennemis.
+    /// Plateforme qui fait des allers-retours ("trajet" depuis sa position de départ).
+    /// Synchronisée par l'horloge commune : même position sur tous les PC.
+    ///
+    /// Transport des joueurs : PlayerMovement regarde ce qu'il a sous les pieds et, si c'est
+    /// une plateforme, se déplace de "Deplacement" (le mouvement de la plateforme cette frame).
+    /// On n'utilise PAS SetParent : un joueur réseau ne doit pas changer de parent.
     /// </summary>
-    public class PlateformeMovante : MonoBehaviour
+    public class PlateformeMovante : PiegeBase
     {
         [Header("=== Mouvement ===")]
-        [Tooltip("Point de départ (position actuelle par défaut)")]
-        [SerializeField] private Transform pointA;
-
-        [Tooltip("Point d'arrivée")]
-        [SerializeField] private Transform pointB;
-
-        [Tooltip("Vitesse de déplacement")]
-        [SerializeField] private float vitesse = 2f;
-
-        [Tooltip("Temps de pause à chaque extrémité")]
+        [Tooltip("Déplacement total (mètres, coordonnées monde) entre les deux extrémités")]
+        [SerializeField] private Vector3 trajet = new Vector3(6f, 0f, 0f);
+        [Tooltip("Durée d'un trajet (secondes)")]
+        [SerializeField] private float dureeTrajet = 3f;
         [SerializeField] private float pauseAuxExtremites = 1f;
 
-        // === État interne ===
-        private Vector3 cible;
-        private float timerPause = 0f;
-        private bool enPause = false;
+        private Vector3 depart;
 
-        private void Start()
+        /// <summary>Mouvement de la plateforme pendant cette frame (à appliquer aux passagers).</summary>
+        public Vector3 Deplacement { get; private set; }
+
+        private void Awake()
         {
-            if (pointA == null || pointB == null)
-            {
-                Debug.LogError("PlateformeMovante : points A et B non assignés !");
-                return;
-            }
-
-            // Commence par aller vers le point B
-            transform.position = pointA.position;
-            cible = pointB.position;
+            depart = transform.position;
+            nomAffiche = "Plateforme";
         }
 
         private void Update()
         {
-            if (pointA == null || pointB == null) return;
+            float cycle = 2f * (dureeTrajet + pauseAuxExtremites);
+            float t = Mathf.Repeat(TempsPiege, cycle);
 
-            if (enPause)
-            {
-                timerPause += Time.deltaTime;
-                if (timerPause >= pauseAuxExtremites)
-                {
-                    enPause = false;
-                    timerPause = 0f;
-                }
-                return;
-            }
+            float p;
+            if (t < dureeTrajet) p = Doux(t / dureeTrajet);
+            else if ((t -= dureeTrajet) < pauseAuxExtremites) p = 1f;
+            else if ((t -= pauseAuxExtremites) < dureeTrajet) p = 1f - Doux(t / dureeTrajet);
+            else p = 0f;
 
-            // Déplace vers la cible
-            transform.position = Vector3.MoveTowards(
-                transform.position, cible, vitesse * Time.deltaTime
-            );
-
-            // Arrivé à la cible → inverse la direction
-            if (Vector3.Distance(transform.position, cible) < 0.01f)
-            {
-                cible = cible == pointA.position ? pointB.position : pointA.position;
-                enPause = true;
-            }
+            Vector3 avant = transform.position;
+            transform.position = depart + trajet * p;
+            Deplacement = transform.position - avant;
         }
 
-        /// <summary>
-        /// Quand le joueur monte sur la plateforme, il devient enfant
-        /// pour suivre le mouvement automatiquement.
-        /// </summary>
-        private void OnTriggerEnter(Collider other)
-        {
-            if (other.CompareTag("Player"))
-            {
-                other.transform.SetParent(transform);
-            }
-        }
-
-        private void OnTriggerExit(Collider other)
-        {
-            if (other.CompareTag("Player"))
-            {
-                other.transform.SetParent(null);
-            }
-        }
-
-        /// <summary>
-        /// Visualise le trajet dans l'éditeur.
-        /// </summary>
         private void OnDrawGizmos()
         {
-            if (pointA == null || pointB == null) return;
-
+            Vector3 origine = Application.isPlaying ? depart : transform.position;
             Gizmos.color = Color.cyan;
-            Gizmos.DrawWireCube(pointA.position, Vector3.one * 0.3f);
-            Gizmos.DrawWireCube(pointB.position, Vector3.one * 0.3f);
-            Gizmos.DrawLine(pointA.position, pointB.position);
+            Gizmos.DrawLine(origine, origine + trajet);
+            Gizmos.DrawWireCube(origine + trajet, transform.lossyScale);
         }
     }
 }

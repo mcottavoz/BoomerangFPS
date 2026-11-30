@@ -23,5 +23,8 @@ namespace BoomerangFPS.Game
         [Range(1, 6)] public int joueursMax = 6;
 
         [TextArea] public string description;
+
+        [Tooltip("Ordre d'affichage (lobby, menu solo) : le plus petit en premier")]
+        public int ordre = 50;
     }
 }

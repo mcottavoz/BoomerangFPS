@@ -62,7 +62,7 @@ namespace BoomerangFPS.UI
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
 
-            go.AddComponent<ApparitionPanneau>().decalageDepart = new Vector2(0, -16);
+            go.AddComponent<ApparitionPanneau>();
             return rt;
         }
 

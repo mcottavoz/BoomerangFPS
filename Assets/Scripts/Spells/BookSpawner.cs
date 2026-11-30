@@ -102,6 +102,14 @@ namespace BoomerangFPS.Spells
             return null;
         }
 
+        /// <summary>Réglage par l'outil de génération des arènes (éditeur).</summary>
+        public void Configurer(GameObject prefab, Transform[] points, int simultanes)
+        {
+            prefabLivre = prefab;
+            pointsDeSpawn = points;
+            nombreLivresSimultanes = simultanes;
+        }
+
         private void OnDrawGizmosSelected()
         {
             if (pointsDeSpawn == null) return;

@@ -14,6 +14,15 @@ namespace BoomerangFPS.Network
         public static bool EnLigne => NetworkServer.active || NetworkClient.active;
 
         /// <summary>
+        /// Horloge commune à tous les PC (en secondes). Concept Mirror : NetworkTime.time est l'heure
+        /// du serveur, estimée par chaque client. Un piège qui calcule sa position à partir de cette
+        /// heure est donc au même endroit chez tout le monde, sans aucun message réseau.
+        /// En solo (et hors réseau) : temps normal du jeu, qui s'arrête quand on met en pause.
+        /// </summary>
+        public static double Temps =>
+            EnLigne && !NetworkManagerBoomerang.EstSolo ? NetworkTime.time : Time.timeAsDouble;
+
+        /// <summary>
         /// Ce programme a-t-il le droit de décider pour cet objet (dégâts, IA, ramassage...) ?
         /// Vrai sur le serveur, et hors réseau. Faux sur un simple client.
         /// </summary>

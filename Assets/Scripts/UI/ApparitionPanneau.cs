@@ -5,34 +5,22 @@ namespace BoomerangFPS.UI
     /// <summary>
     /// Apparition douce d'un panneau à chaque activation : fondu + léger zoom.
     /// Concept Unity : un CanvasGroup règle la transparence de tout un groupe d'éléments d'un coup.
+    /// (On ne touche pas à la position : le code qui crée le panneau reste libre de le placer.)
     /// </summary>
     [RequireComponent(typeof(CanvasGroup))]
     public class ApparitionPanneau : MonoBehaviour
     {
         public float duree = 0.18f;
-        public float echelleDepart = 0.96f;
-        public Vector2 decalageDepart = Vector2.zero;
+        public float echelleDepart = 0.95f;
 
         private CanvasGroup groupe;
         private float debut;
-        private RectTransform rt;
-        private Vector2 positionFinale;
-        private bool positionConnue;
 
-        private void Awake()
-        {
-            groupe = GetComponent<CanvasGroup>();
-            rt = (RectTransform)transform;
-        }
+        private void Awake() => groupe = GetComponent<CanvasGroup>();
 
         private void OnEnable()
         {
             debut = Time.unscaledTime;
-            if (!positionConnue)
-            {
-                positionFinale = rt.anchoredPosition;
-                positionConnue = true;
-            }
             Appliquer(0f);
         }
 
@@ -48,7 +36,6 @@ namespace BoomerangFPS.UI
             groupe.alpha = e;
             float s = Mathf.Lerp(echelleDepart, 1f, e);
             transform.localScale = new Vector3(s, s, 1f);
-            rt.anchoredPosition = positionFinale + decalageDepart * (1f - e);
         }
     }
 }

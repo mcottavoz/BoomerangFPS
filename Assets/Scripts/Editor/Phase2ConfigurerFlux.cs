@@ -38,7 +38,7 @@ namespace BoomerangFPS.EditorTools
 
         private const int LayerSol = 6; // "Ground" : le sol que détecte PlayerMovement
 
-        [MenuItem("BoomerangFPS/Configurer le projet (Phases 2-3 : menu, lobby, arènes, HUD)", priority = 0)]
+        [MenuItem("BoomerangFPS/Configurer le projet (Phases 2-4 : menu, lobby, arènes, HUD)", priority = 0)]
         public static void Executer()
         {
             if (EditorApplication.isPlaying)
@@ -61,16 +61,21 @@ namespace BoomerangFPS.EditorTools
                 var effets = new List<GameObject>();
                 OutilsReseauEditeur.PreparerPrefabs(player, aSpawner, effets, rapport, avertissements);
 
-                EditorUtility.DisplayProgressBar("Phase 2", "Fiches d'arènes", 0.25f);
-                List<MapData> cartesCreees = CreerCartes(rapport);
-                AssetDatabase.SaveAssets();
-
                 // Ouvrir ou créer une scène décharge de la mémoire les assets qu'elle n'utilise pas :
                 // les objets ci-dessus deviendraient "détruits". On garde donc leurs CHEMINS,
                 // et on les recharge après chaque changement de scène.
-                List<string> cheminsCartes = Chemins(cartesCreees);
                 List<string> cheminsSpawn = Chemins(aSpawner);
                 List<string> cheminsEffets = Chemins(effets);
+
+                EditorUtility.DisplayProgressBar("Phase 4", "Kit de pièges et arènes", 0.2f);
+                Phase4Arenes.Generer(false, rapport, avertissements);
+
+                EditorUtility.DisplayProgressBar("Phase 2", "Fiches d'arènes", 0.3f);
+                List<MapData> cartesCreees = CreerCartes(rapport);
+                AssetDatabase.SaveAssets();
+                List<string> cheminsCartes = Chemins(cartesCreees);
+                List<string> scenesArenes = cartesCreees.Where(c => !string.IsNullOrEmpty(c.scene))
+                                                        .Select(c => c.scene).Distinct().ToList();
 
                 EditorUtility.DisplayProgressBar("Phase 2", "Scène Lobby", 0.4f);
                 CreerSceneLobby(cheminsCartes, rapport);
@@ -80,11 +85,15 @@ namespace BoomerangFPS.EditorTools
 
                 EditorUtility.DisplayProgressBar("Phase 2", "Scènes existantes", 0.7f);
                 PreparerMenu(rapport);
-                PreparerArene(SceneArene, avecSpawnerEnnemis: true, avecMenuEchap: false, rapport, avertissements);
-                PreparerArene(SceneTest, avecSpawnerEnnemis: false, avecMenuEchap: true, rapport, avertissements);
+                foreach (string arene in scenesArenes)
+                {
+                    // MainScene a son propre menu pause (GameManager) ; le terrain d'essai n'a pas d'ennemis
+                    PreparerArene(arene, avecSpawnerEnnemis: arene != SceneTest, avecMenuEchap: arene != SceneArene,
+                                  rapport, avertissements);
+                }
 
                 EditorUtility.DisplayProgressBar("Phase 2", "Scènes du build", 0.9f);
-                ReglerScenesDuBuild(rapport);
+                ReglerScenesDuBuild(scenesArenes, rapport);
 
                 AssetDatabase.SaveAssets();
                 EditorSceneManager.OpenScene(SceneMenu, OpenSceneMode.Single);
@@ -109,14 +118,22 @@ namespace BoomerangFPS.EditorTools
         private static List<MapData> CreerCartes(StringBuilder rapport)
         {
             CreerDossier(DossierCartes);
-            var cartes = new List<MapData>
-            {
-                CarteExistanteOuNouvelle("Carte_ArenePrincipale", "Arène principale", SceneArene, new Color(1f, 0.55f, 0.15f),
-                                         "L'arène d'origine : piliers, caisses et portails."),
-                CarteExistanteOuNouvelle("Carte_TerrainEssai", "Terrain d'essai", SceneTest, new Color(0.3f, 0.7f, 1f),
-                                         "Un grand sol plat, idéal pour tester."),
-            };
-            rapport.AppendLine($"• Arènes : {string.Join(", ", cartes.Select(c => c.nomAffiche))}");
+            MapData principale = CarteExistanteOuNouvelle("Carte_ArenePrincipale", "Arène principale", SceneArene, new Color(1f, 0.55f, 0.15f),
+                                                          "L'arène d'origine : piliers, caisses et portails.");
+            MapData essai = CarteExistanteOuNouvelle("Carte_TerrainEssai", "Terrain d'essai", SceneTest, new Color(0.3f, 0.7f, 1f),
+                                                     "Un grand sol plat, idéal pour tester.");
+            // Ordre d'affichage : l'arène d'origine en premier, le terrain d'essai en dernier
+            // (seulement si personne ne l'a changé : 50 = valeur par défaut)
+            if (principale.ordre == 50) { principale.ordre = 0; EditorUtility.SetDirty(principale); }
+            if (essai.ordre == 50) { essai.ordre = 90; EditorUtility.SetDirty(essai); }
+
+            // Toutes les fiches du dossier (celles de la Phase 4, et celles que tu crées toi-même)
+            var cartes = AssetDatabase.FindAssets("t:MapData", new[] { DossierCartes })
+                .Select(guid => AssetDatabase.LoadAssetAtPath<MapData>(AssetDatabase.GUIDToAssetPath(guid)))
+                .Where(c => c != null && AssetDatabase.LoadAssetAtPath<SceneAsset>(c.scene) != null)
+                .OrderBy(c => c.ordre).ThenBy(c => c.nomAffiche)
+                .ToList();
+            rapport.AppendLine($"• Arènes ({cartes.Count}) : {string.Join(", ", cartes.Select(c => c.nomAffiche))}");
             return cartes;
         }
 
@@ -174,12 +191,18 @@ namespace BoomerangFPS.EditorTools
                 p.AddComponent<NetworkStartPosition>();
             }
 
-            // Zones de vote, côté nord
+            // Zones de vote, côté nord : rangées de 3 (la première rangée au fond)
             var zones = new GameObject("ZonesArenes");
-            float ecart = 9f;
-            float depart = -ecart * (cartes.Count - 1) / 2f;
+            const float ecart = 9f;
+            const int parRangee = 3;
             for (int i = 0; i < cartes.Count; i++)
-                CreerZone(cartes[i], zones.transform, new Vector3(depart + ecart * i, 0.02f, 8f));
+            {
+                int rangee = i / parRangee;
+                int dansRangee = Mathf.Min(parRangee, cartes.Count - rangee * parRangee);
+                float x = -ecart * (dansRangee - 1) / 2f + ecart * (i % parRangee);
+                float z = 9.5f - rangee * 6.5f;
+                CreerZone(cartes[i], zones.transform, new Vector3(x, 0.02f, z));
+            }
 
             // Logique du lobby (objet réseau de scène) + menu Échap
             var gestion = new GameObject("LobbyManager");
@@ -407,14 +430,12 @@ namespace BoomerangFPS.EditorTools
             return n;
         }
 
-        private static void ReglerScenesDuBuild(StringBuilder rapport)
+        private static void ReglerScenesDuBuild(List<string> arenes, StringBuilder rapport)
         {
-            string[] ordre = { SceneMenu, SceneLobby, SceneArene, SceneTest };
-            EditorBuildSettings.scenes = ordre
-                .Where(s => AssetDatabase.LoadAssetAtPath<SceneAsset>(s) != null)
-                .Select(s => new EditorBuildSettingsScene(s, true))
-                .ToArray();
-            rapport.AppendLine("• Scènes du build : MenuPrincipal (lancement), Lobby, MainScene, MultiScene");
+            List<string> ordre = new List<string> { SceneMenu, SceneLobby }.Concat(arenes).Distinct()
+                .Where(s => AssetDatabase.LoadAssetAtPath<SceneAsset>(s) != null).ToList();
+            EditorBuildSettings.scenes = ordre.Select(s => new EditorBuildSettingsScene(s, true)).ToArray();
+            rapport.AppendLine($"• Scènes du build : {string.Join(", ", ordre.Select(Path.GetFileNameWithoutExtension))}");
         }
 
         // ─────────────────────────────────────────────────────────

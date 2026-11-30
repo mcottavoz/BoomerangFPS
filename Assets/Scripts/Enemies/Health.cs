@@ -152,9 +152,13 @@ namespace BoomerangFPS
             JoueurReseau tueur = DernierAttaquant != null ? DernierAttaquant.GetComponentInParent<JoueurReseau>() : null;
             if (tueur == victime) tueur = null; // pas de kill pour soi-même
 
+            // Éliminé par un piège : on affiche son nom (« Pics → Joueur »)
+            Arena.PiegeBase piege = tueur == null && DernierAttaquant != null
+                ? DernierAttaquant.GetComponentInParent<Arena.PiegeBase>() : null;
+
             return new Game.InfosElimination
             {
-                tueur = tueur != null ? tueur.Pseudo : "",
+                tueur = tueur != null ? tueur.Pseudo : piege != null ? piege.NomAffiche : "",
                 couleurTueur = tueur != null ? tueur.CouleurIndex : -1,
                 victime = victime != null ? victime.Pseudo : NomLisible(gameObject.name),
                 couleurVictime = victime != null ? victime.CouleurIndex : -1,

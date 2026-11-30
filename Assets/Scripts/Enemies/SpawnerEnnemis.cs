@@ -79,6 +79,13 @@ namespace BoomerangFPS
 
 #if UNITY_EDITOR
         public void Configurer(GameObject prefab) => prefabEnnemi = prefab;
+
+        public void Configurer(GameObject prefab, float rayonApparition, int max)
+        {
+            prefabEnnemi = prefab;
+            rayon = rayonApparition;
+            maxEnVie = max;
+        }
 #endif
     }
 }
