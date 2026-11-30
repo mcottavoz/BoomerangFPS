@@ -154,7 +154,7 @@ namespace BoomerangFPS.Network
         [TargetRpc] private void TargetTouche(bool elimine) => Game.EvenementsJeu.SignalerTouche(elimine);
 
         /// <summary>Champ de vision choisi dans les options.</summary>
-        private void AppliquerFov()
+        public void AppliquerFov()
         {
             foreach (Camera cam in GetComponentsInChildren<Camera>(true))
                 cam.fieldOfView = Game.ParametresJeu.Fov;

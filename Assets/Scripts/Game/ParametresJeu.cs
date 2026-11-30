@@ -46,7 +46,12 @@ namespace BoomerangFPS.Game
         public static float Fov
         {
             get => PlayerPrefs.GetFloat(CleFov, 75f);
-            set => PlayerPrefs.SetFloat(CleFov, Mathf.Clamp(value, 60f, 110f));
+            set
+            {
+                PlayerPrefs.SetFloat(CleFov, Mathf.Clamp(value, 60f, 110f));
+                // En jeu (menu Échap) : appliqué tout de suite à la caméra du joueur
+                if (Network.JoueurReseau.Local != null) Network.JoueurReseau.Local.AppliquerFov();
+            }
         }
 
         public static int Qualite

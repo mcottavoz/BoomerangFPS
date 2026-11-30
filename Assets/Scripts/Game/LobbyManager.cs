@@ -5,7 +5,6 @@ using System.Net.Sockets;
 using Mirror;
 using UnityEngine;
 using BoomerangFPS.Network;
-using BoomerangFPS.UI;
 
 namespace BoomerangFPS.Game
 {
@@ -16,7 +15,7 @@ namespace BoomerangFPS.Game
     /// la plus votée est chargée pour tout le monde (égalité : tirage au sort).
     ///
     /// Le serveur décide ; les clients affichent (positions synchronisées + SyncVar du compte à rebours).
-    /// Objet de scène avec NetworkIdentity. Affichage provisoire en OnGUI (Phase 3 : vrai HUD).
+    /// Objet de scène avec NetworkIdentity. L'affichage est fait par le HUD (HUDLobby).
     /// </summary>
     public class LobbyManager : NetworkBehaviour
     {
@@ -30,6 +29,19 @@ namespace BoomerangFPS.Game
         private bool lancementEnCours;
         private string adresseLocale;
 
+        public static LobbyManager Instance { get; private set; }
+
+        // ─── Lu par le HUD (HUDLobby) ───
+        public bool EnCompteRebours => finCompteRebours > 0;
+        public int SecondesRestantes => Mathf.Max(0, Mathf.CeilToInt((float)(finCompteRebours - NetworkTime.time)));
+        public string CarteChoisie => carteChoisie;
+        public string AdresseLocale => adresseLocale;
+        /// <summary>L'arène pour laquelle ce joueur vote (null = pas dans une zone).</summary>
+        public MapData VoteDe(JoueurReseau j) => ZoneDe(j)?.Carte;
+
+        private void Awake() => Instance = this;
+        private void OnDestroy() { if (Instance == this) Instance = null; }
+
         private void Start()
         {
             zones = FindObjectsByType<ZoneCarte>(FindObjectsSortMode.None);
@@ -37,7 +49,7 @@ namespace BoomerangFPS.Game
         }
 
         private ZoneCarte ZoneDe(JoueurReseau j) =>
-            j == null ? null : zones.FirstOrDefault(z => z != null && z.Contient(j.transform.position));
+            j == null || zones == null ? null : zones.FirstOrDefault(z => z != null && z.Contient(j.transform.position));
 
         // ─────────────────────────────────────────────────────────
         //  SERVEUR
@@ -84,62 +96,6 @@ namespace BoomerangFPS.Game
 
             int max = votes.Max(v => v.nb);
             return votes.Where(v => v.nb == max).Select(v => v.carte).OrderBy(c => c.nomAffiche).ToList();
-        }
-
-        // ─────────────────────────────────────────────────────────
-        //  AFFICHAGE (chaque PC)
-        // ─────────────────────────────────────────────────────────
-
-        // Échap : petit menu pour quitter le lobby (sur chaque PC)
-        // (Le menu Échap du lobby est le composant MenuEchapSimple, posé à côté.)
-
-        private void OnGUI()
-        {
-            if (zones == null) return;
-            float e = StyleGUI.Echelle;
-            var joueurs = JoueurReseau.Tous.Where(j => j != null).ToList();
-
-            // ─── Liste des joueurs (haut gauche) ───
-            float largeur = 420 * e, ligne = 32 * e;
-            Rect cadre = new Rect(20 * e, 20 * e, largeur, ligne * (joueurs.Count + 2) + 10 * e);
-            GUI.Box(cadre, GUIContent.none, StyleGUI.Boite);
-            GUI.Label(new Rect(cadre.x + 12 * e, cadre.y + 6 * e, largeur, ligne),
-                      $"LOBBY  —  {joueurs.Count}/{NetworkManager.singleton.maxConnections} joueurs", StyleGUI.Titre);
-
-            for (int i = 0; i < joueurs.Count; i++)
-            {
-                JoueurReseau j = joueurs[i];
-                ZoneCarte z = ZoneDe(j);
-                float y = cadre.y + 10 * e + ligne * (i + 1);
-                StyleGUI.Pastille(new Rect(cadre.x + 12 * e, y + 8 * e, 16 * e, 16 * e), j.Couleur);
-                string etat = z != null && z.Carte != null
-                    ? $"<color=#7CFC7C>prêt — {z.Carte.nomAffiche}</color>"
-                    : "<color=#BBBBBB>en attente</color>";
-                string moi = j == JoueurReseau.Local ? " <b>(toi)</b>" : "";
-                GUI.Label(new Rect(cadre.x + 36 * e, y, largeur, ligne), $"{j.Pseudo}{moi}  —  {etat}", StyleGUI.Texte);
-            }
-
-            // Adresse à donner aux amis (host uniquement)
-            if (NetworkServer.active && NetworkServer.listen)
-                GUI.Label(new Rect(cadre.x + 12 * e, cadre.yMax - ligne - 4 * e, largeur, ligne),
-                          $"Ton adresse pour tes amis : <b>{adresseLocale}</b>", StyleGUI.Texte);
-
-            // ─── Consigne ou compte à rebours (bas centre) ───
-            Rect bas = new Rect(0, Screen.height - 140 * e, Screen.width, 60 * e);
-            if (finCompteRebours > 0)
-            {
-                int secondes = Mathf.Max(0, Mathf.CeilToInt((float)(finCompteRebours - NetworkTime.time)));
-                StyleGUI.Ombre(bas, $"Départ pour {carteChoisie} dans {secondes}...", StyleGUI.Grand, new Color(1f, 0.85f, 0.2f));
-            }
-            else
-            {
-                StyleGUI.Ombre(bas, "Place-toi dans la zone d'une arène pour voter et être prêt",
-                               StyleGUI.TexteCentre, Color.white);
-                StyleGUI.Ombre(new Rect(0, bas.yMax, Screen.width, 30 * e),
-                               "La partie démarre quand tout le monde est dans une zone  •  Échap : menu",
-                               StyleGUI.TexteCentre, new Color(1f, 1f, 1f, 0.7f));
-            }
-
         }
 
         private static string AdresseIPLocale()

@@ -115,6 +115,7 @@ namespace BoomerangFPS.UI
             ConstruireFeed();
             ConstruireEcranMort();
             ConstruireScores();
+            gameObject.AddComponent<HUDLobby>().Construire(transform);
 
             etiquettes = gameObject.AddComponent<EtiquettesJoueurs>();
 
@@ -307,6 +308,11 @@ namespace BoomerangFPS.UI
             {
                 texteInfo.text = $"Manche <b>{gm.MancheActuelle}</b>   •   Ennemis éliminés : <b>{gm.KillsJoueur}/{gm.KillsPourGagner}</b>";
             }
+            else if (NetworkManagerBoomerang.EstSolo && joueur != null)
+            {
+                // Solo dans une arène sans manches : mode survie
+                texteInfo.text = $"Survie   •   Ennemis éliminés : <b>{joueur.Kills}</b>   •   Morts : <b>{joueur.Morts}</b>";
+            }
             else
             {
                 texteInfo.text = "";
@@ -446,14 +452,16 @@ namespace BoomerangFPS.UI
         private void ConstruireVie()
         {
             RectTransform bloc = Rect("Vie", transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(40, 40), new Vector2(420, 96));
-            Img(bloc, FondSombre);
+            HUDOutils.Panneau(bloc, FondSombre);
+            HUDOutils.Lisere(bloc);
 
-            pastille = Img(Rect("Pastille", bloc, new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -16), new Vector2(22, 22)), Color.white);
+            pastille = Img(Rect("Pastille", bloc, new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -16), new Vector2(22, 22)), Color.white);
+            pastille.sprite = ThemeUI.Cercle;
             textePseudo = Txt(Rect("Pseudo", bloc, new Vector2(0, 1), new Vector2(1, 1), new Vector2(50, -6), new Vector2(-60, 40)),
                               "", 26, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             RectTransform fond = Rect("FondBarre", bloc, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 18), new Vector2(-32, 30));
-            Img(fond, new Color(0f, 0f, 0f, 0.6f));
+            HUDOutils.Barre(fond, new Color(0f, 0f, 0f, 0.6f));
             retardVie = Remplissage(fond, new Color(1f, 1f, 1f, 0.7f));
             remplissageVie = Remplissage(fond, Vert);
             texteVie = Txt(Rect("TexteVie", fond, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), "", 20, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -481,7 +489,7 @@ namespace BoomerangFPS.UI
             }
 
             groupeCharge = Rect("Charge", transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(160, 10));
-            Img(groupeCharge, new Color(0f, 0f, 0f, 0.6f));
+            HUDOutils.Barre(groupeCharge, new Color(0f, 0f, 0f, 0.6f));
             remplissageCharge = Remplissage(groupeCharge, Jaune);
 
             // Repère allongé qui tourne autour du viseur, dans la direction du boomerang
@@ -494,7 +502,8 @@ namespace BoomerangFPS.UI
         {
             RectTransform bloc = Rect("Equipement", transform, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-40, 40), new Vector2(470, 150));
             bloc.pivot = new Vector2(1, 0);
-            Img(bloc, FondSombre);
+            HUDOutils.Panneau(bloc, FondSombre);
+            HUDOutils.Lisere(bloc);
 
             texteBoomerang = Txt(Rect("Boomerang", bloc, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -6), new Vector2(-24, 40)),
                                  "", 24, TextAnchor.MiddleCenter);
@@ -504,7 +513,7 @@ namespace BoomerangFPS.UI
                 RectTransform slot = Rect($"Spell{i + 1}", bloc, new Vector2(0, 0), new Vector2(0, 0),
                                           new Vector2(16 + i * 150, 14), new Vector2(140, 84));
                 slot.pivot = Vector2.zero;
-                Image fond = Img(slot, Color.clear);
+                Image fond = HUDOutils.Barre(slot, Color.clear);
                 Text nom = Txt(Rect("Nom", slot, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-8, -8)), "", 18, TextAnchor.MiddleCenter, FontStyle.Bold);
                 slotsSpells.Add((fond, nom));
             }
@@ -556,7 +565,8 @@ namespace BoomerangFPS.UI
         private void ConstruireScores()
         {
             panneauScores = Rect("Scores", transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900, 440));
-            Img(panneauScores, new Color(0.05f, 0.06f, 0.09f, 0.88f));
+            HUDOutils.Panneau(panneauScores, new Color(0.05f, 0.06f, 0.09f, 0.9f));
+            HUDOutils.Lisere(panneauScores);
 
             titreScores = Txt(Rect("Titre", panneauScores, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -14), new Vector2(-40, 80)),
                               "SCORES", 38, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -589,33 +599,17 @@ namespace BoomerangFPS.UI
         // ─── Petites briques ───
 
         /// <summary>Crée un RectTransform ancré (ancres min/max, position, taille).</summary>
-        private static RectTransform Rect(string nom, Transform parent, Vector2 ancreMin, Vector2 ancreMax, Vector2 position, Vector2 taille)
-        {
-            var go = new GameObject(nom, typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(parent, false);
-            rt.anchorMin = ancreMin;
-            rt.anchorMax = ancreMax;
-            rt.pivot = new Vector2(ancreMin.x == ancreMax.x ? ancreMin.x : 0.5f, ancreMin.y == ancreMax.y ? ancreMin.y : 0.5f);
-            rt.anchoredPosition = position;
-            rt.sizeDelta = taille;
-            return rt;
-        }
+        private static RectTransform Rect(string nom, Transform parent, Vector2 ancreMin, Vector2 ancreMax, Vector2 position, Vector2 taille) =>
+            HUDOutils.Rect(nom, parent, ancreMin, ancreMax, position, taille);
 
-        private static Image Img(RectTransform rt, Color couleur)
-        {
-            var img = rt.gameObject.AddComponent<Image>();
-            img.color = couleur;
-            img.raycastTarget = false;
-            return img;
-        }
+        private static Image Img(RectTransform rt, Color couleur) => HUDOutils.Img(rt, couleur);
 
         /// <summary>Barre de remplissage : on fait varier anchorMax.x de 0 à 1.</summary>
         private static RectTransform Remplissage(RectTransform fond, Color couleur)
         {
             RectTransform rt = Rect("Remplissage", fond, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             rt.pivot = new Vector2(0, 0.5f);
-            Img(rt, couleur);
+            HUDOutils.Barre(rt, couleur);
             return rt;
         }
 

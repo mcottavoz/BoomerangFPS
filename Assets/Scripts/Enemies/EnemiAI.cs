@@ -244,6 +244,12 @@ namespace BoomerangFPS
 
             // Notifie le GameManager
             Game.GameManager.Instance?.EnregistrerKillJoueur();
+
+            // Le joueur qui l'a eu gagne une élimination (tableau des scores, mode survie)
+            // AjouterKill ne fait rien hors serveur.
+            GameObject attaquant = health.DernierAttaquant;
+            var tueur = attaquant != null ? attaquant.GetComponentInParent<Network.JoueurReseau>() : null;
+            if (tueur != null) tueur.AjouterKill();
         }
 
         /// <summary>
