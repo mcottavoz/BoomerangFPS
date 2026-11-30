@@ -48,6 +48,14 @@ namespace BoomerangFPS.Network
             SurJoueurLocalPret?.Invoke(this);
         }
 
+        public override void OnStartServer()
+        {
+            // Un Player posé à la main dans la scène devient un 2e joueur fantôme
+            if (netIdentity.sceneId != 0)
+                Debug.LogWarning($"⚠️ '{name}' est posé dans la scène : supprime-le de la Hierarchy. " +
+                                 "Le joueur est créé par le NetworkManager (pour modifier le joueur, ouvre Player.prefab).", this);
+        }
+
         public override void OnStopLocalPlayer()
         {
             if (Local == this) Local = null;
