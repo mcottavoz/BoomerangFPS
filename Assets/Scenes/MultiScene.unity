@@ -590,7 +590,6 @@ GameObject:
   - component: {fileID: 1678480704}
   - component: {fileID: 1678480703}
   - component: {fileID: 1678480702}
-  - component: {fileID: 1678480701}
   - component: {fileID: 1678480700}
   m_Layer: 0
   m_Name: PartieReseau
@@ -611,18 +610,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c86635877ccfe1e47be5df02f28ae954, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.UI.MenuEchapSimple
---- !u!114 &1678480701
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1678480699}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 71d1d21702d21aa4ea67dd23fe1e501b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Network.HUDDebugReseau
 --- !u!114 &1678480702
 MonoBehaviour:
   m_ObjectHideFlags: 0
