@@ -39,6 +39,9 @@ namespace BoomerangFPS.UI
         private InputField champAdresse;
         private Dropdown listeArenes;
         private readonly List<Button> pastilles = new List<Button>();
+        private readonly List<Button> boutonsPerso = new List<Button>();
+        private Text textePerso;
+        private ApercuPersonnageMenu apercu;
         private List<MapData> arenes = new List<MapData>();
         private int indexAstuce;
         private float prochaineAstuce;
@@ -69,6 +72,7 @@ namespace BoomerangFPS.UI
 
             racine = PleinEcran("MenuPrincipal (auto)", canvas.transform);
             DecorMenu3D.Creer();
+            apercu = ApercuPersonnageMenu.Creer();
 
             ConstruireFond();
             ConstruireTitreEtBoutons();
@@ -245,7 +249,7 @@ namespace BoomerangFPS.UI
 
         private void ConstruirePanneauJouer()
         {
-            panneauJouer = ConstructeurUI.Panneau(racine, "PanneauJouer", new Vector2(660, 760));
+            panneauJouer = ConstructeurUI.Panneau(racine, "PanneauJouer", new Vector2(660, 880));
             Decaler(panneauJouer);
             ConstructeurUI.Texte(panneauJouer, "JOUER", 38, FontStyle.Bold, TextAnchor.MiddleCenter, 54);
 
@@ -266,6 +270,20 @@ namespace BoomerangFPS.UI
                 pastilles.Add(ConstructeurUI.Pastille(couleurs, ParametresJeu.Palette[i], () => ChoisirCouleur(index)));
             }
             ChoisirCouleur(ParametresJeu.Couleur);
+
+            // ─── Personnage (et son boomerang) ───
+            ConstructeurUI.Section(panneauJouer, "Ton personnage");
+            RectTransform lignePerso = ConstructeurUI.Ligne(panneauJouer, 44);
+            lignePerso.GetComponent<HorizontalLayoutGroup>().spacing = 6;
+            for (int i = 0; i < CataloguePersonnages.Tous.Length; i++)
+            {
+                int index = i;
+                var fiche = CataloguePersonnages.Tous[i];
+                boutonsPerso.Add(ConstructeurUI.BoutonColore(lignePerso, fiche.Court, () => ChoisirPersonnage(index), fiche.Couleur, 44, 16));
+            }
+            textePerso = ConstructeurUI.Texte(panneauJouer, "", 19, FontStyle.Italic, TextAnchor.MiddleLeft, 28);
+            textePerso.color = ThemeUI.TexteDoux;
+            ChoisirPersonnage(ParametresJeu.Personnage);
 
             // ─── Solo ───
             ConstructeurUI.Section(panneauJouer, "Solo contre l'IA");
@@ -303,6 +321,23 @@ namespace BoomerangFPS.UI
             ParametresJeu.Couleur = index;
             for (int i = 0; i < pastilles.Count; i++)
                 ConstructeurUI.SelectionnerPastille(pastilles[i], i == ParametresJeu.Couleur);
+        }
+
+        private void ChoisirPersonnage(int index)
+        {
+            ParametresJeu.Personnage = index;
+            int choisi = ParametresJeu.Personnage;
+            for (int i = 0; i < boutonsPerso.Count; i++)
+            {
+                Color c = CataloguePersonnages.Tous[i].Couleur;
+                Color fond = i == choisi ? c : Color.Lerp(c, ThemeUI.Panneau, 0.6f);
+                var effet = boutonsPerso[i].GetComponent<EffetBouton>();
+                if (effet != null) { effet.couleurNormale = fond; effet.couleurSurvol = ThemeUI.Eclaircir(fond, 0.18f); }
+                boutonsPerso[i].GetComponent<Image>().color = fond;
+            }
+            var fiche = CataloguePersonnages.Get(choisi);
+            if (textePerso != null) textePerso.text = $"{fiche.Nom}  ·  boomerang {fiche.Boomerang}";
+            if (apercu != null) apercu.Afficher(choisi);
         }
 
         private void Statut(string texte, Color couleur)

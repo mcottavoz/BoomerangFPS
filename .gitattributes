@@ -24,6 +24,7 @@
 *.psd  binary
 *.fbx  binary
 *.FBX  binary
+*.glb  binary
 *.obj  binary
 *.wav  binary
 *.mp3  binary

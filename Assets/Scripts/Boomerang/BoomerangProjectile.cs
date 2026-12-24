@@ -136,6 +136,7 @@ namespace BoomerangFPS.Boomerang
             }
 
             AppliquerVisuels();
+            ApparenceBoomerang.AppliquerPourLanceur(gameObject, netIdLanceur);
         }
 
         public void Lancer(Transform lanceur, Vector3 position, Vector3 direction,

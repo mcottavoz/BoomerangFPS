@@ -16,6 +16,15 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 | 4. Arènes | Codée (compile sans erreur), **à générer et tester dans Unity** |
 | 5 à 7 | À faire |
 
+### Personnages jouables (2026-12-24)
+**À faire dans Unity :** laisser Unity installer glTFast (ajouté au manifest), puis vérifier que les .glb de
+`Assets/Resources/Personnages` sont en **Animation Method = Legacy**. Tester : menu → Jouer → choisir un perso → Solo.
+
+- 6 duos sur un gabarit cubique commun (même hitbox) : Mochi, Capitaine Moustache, Pixel, Nougat, Biscotte, **Nova (défaut)**.
+- Choix dans le panneau Jouer, avec aperçu 3D animé ; synchronisé en réseau avec le profil.
+- Le projectile et le boomerang en main prennent l'apparence du boomerang du perso.
+- Détails : `docs/PERSONNAGES.md`.
+
 ### Phase 4 : arènes (2026-11-30)
 **À faire dans Unity :** Ctrl+R, puis **BoomerangFPS → Configurer le projet (Phases 2-4 : menu, lobby, arènes, HUD)**. Les 3 arènes sont générées si elles n'existent pas encore. **BoomerangFPS → Régénérer les 3 arènes** les refait de zéro, et efface les retouches faites à la main.
 

@@ -17,6 +17,7 @@ namespace BoomerangFPS.Game
         private const string ClePseudo = "Pseudo";
         private const string CleCouleur = "Couleur";
         private const string CleAdresse = "DerniereAdresse";
+        private const string ClePersonnage = "Personnage";
 
         public const int LongueurMaxPseudo = 16;
 
@@ -85,6 +86,13 @@ namespace BoomerangFPS.Game
         {
             get => Mathf.Clamp(PlayerPrefs.GetInt(CleCouleur, 0), 0, Palette.Length - 1);
             set => PlayerPrefs.SetInt(CleCouleur, Mathf.Clamp(value, 0, Palette.Length - 1));
+        }
+
+        /// <summary>Personnage choisi (index dans CataloguePersonnages). Nova par défaut.</summary>
+        public static int Personnage
+        {
+            get => CataloguePersonnages.Borner(PlayerPrefs.GetInt(ClePersonnage, CataloguePersonnages.ParDefaut));
+            set => PlayerPrefs.SetInt(ClePersonnage, CataloguePersonnages.Borner(value));
         }
 
         public static string DerniereAdresse
