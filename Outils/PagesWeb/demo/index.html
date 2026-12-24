@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BoomerangFPS, essai jouable</title>
+<meta name="claude:search" content="Mini jeu 3D en vue à la première personne : on se promène dans trois arènes low-poly colorées (jardin, temple gelé, marché), on lance un boomerang qui revient, on ramasse des livres de sorts et on assomme des animaux mannequins. Choix du personnage, des couleurs, de la tenue et du boomerang. Clavier et souris ou tactile. Style proche de Boomerang Fu en FPS.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--nuit:#1b1530;--ink:#fff8ec;--mut:#c9bfdc;--acc:#ff9429;--ligne:#453a66}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--nuit);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow:hidden}
+button,select{font:inherit;color:var(--ink);min-height:44px;border-radius:12px;border:2px solid var(--ligne);background:#2b2247;padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--acc)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#2a1503;font-weight:500}
+:focus-visible{outline:3px solid #ffe08a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#vue{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;background:linear-gradient(#5aa7d6,#f3d9b0)}
+#menu{position:fixed;inset:0;overflow:auto;display:grid;align-items:center;justify-items:start;padding:20px;background:linear-gradient(90deg,#1b1530f2 0,#1b1530d9 min(560px,70%),#1b153000)}
+#menu[hidden]{display:none}
+#carte{width:min(480px,100%);display:grid;gap:14px}
+h1{margin:0;font-size:clamp(34px,6vw,50px);line-height:1.02}
+#carte p{margin:0;color:var(--mut)}
+.choix{display:flex;flex-wrap:wrap;gap:8px}
+#arenes button{flex:1 1 130px}
+#persos button{padding:0 12px}
+.trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trois label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.trois select{width:100%;padding:0 8px}
+#go{background:var(--acc);border-color:var(--acc);color:#2a1503;font-weight:700;font-size:20px;min-height:56px}
+#go:disabled{opacity:.75;cursor:progress}
+@media(max-width:600px){#menu{background:#1b1530e6}}
+</style>
+<canvas id="vue" aria-label="Arène en 3D"></canvas>
+<div id="menu"><div id="carte">
+  <h1>BoomerangFPS</h1>
+  <p>Essai dans le navigateur : les vrais modèles, sons et plans d'arènes du projet, avec des mannequins à la place des joueurs. Le jeu complet reste dans Unity.</p>
+  <div class="choix" id="arenes" role="group" aria-label="Arène"></div>
+  <p id="desc"></p>
+  <div class="choix" id="persos" role="group" aria-label="Personnage"></div>
+  <div class="trois">
+    <label>Couleurs<select id="variante"></select></label>
+    <label>Tenue<select id="tenue"></select></label>
+    <label>Boomerang<select id="boom"></select></label>
+  </div>
+  <button id="go" disabled>Chargement…</button>
+  <p id="aide"></p>
+</div></div>
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 #0008}
+#hud[hidden]{display:none}
+#mire{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border-radius:50%;border:3px solid #fff9;box-shadow:0 0 0 1px #0006}
+#mire::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#fff}
+#mire.ok{border-color:#ffd54a;transform:scale(1.35)}
+#jauge{position:absolute;left:50%;top:calc(50% + 30px);width:90px;height:8px;margin-left:-45px;border-radius:8px;background:#0007;overflow:hidden}
+#jauge i{display:block;height:100%;width:0;background:var(--acc)}
+#haut{position:absolute;left:16px;right:16px;top:12px;display:flex;justify-content:space-between;gap:12px;font-weight:500}
+#ko{font-size:28px;font-weight:700;line-height:1}
+#msg{position:absolute;left:16px;right:16px;top:20%;text-align:center;font-size:26px;font-weight:700;opacity:0;transition:opacity .25s}
+#msg small{display:block;font-size:16px;font-weight:400}
+#bas{position:absolute;left:16px;bottom:16px;width:min(230px,40vw)}
+#pv{height:16px;border-radius:9px;background:#0008;overflow:hidden}#pv i{display:block;height:100%;width:100%;background:#6fdc6a}
+#sorts{position:absolute;right:16px;bottom:16px;display:flex;gap:8px}
+#sorts div{width:64px;height:64px;border-radius:14px;background:#0006;display:grid;place-items:center}
+#sorts img{width:54px;height:54px}
+#rouge{position:absolute;inset:0;box-shadow:inset 0 0 120px 30px #e0282899;opacity:0}
+#doigts button{position:absolute;pointer-events:auto;width:76px;height:76px;border-radius:50%;background:#1b1530aa;border-color:#fff8;font-weight:700}
+#doigts[hidden]{display:none}
+#bl{right:24px;bottom:100px}#bs{right:112px;bottom:112px}#bm{right:16px;top:52px;width:auto!important;height:44px!important;border-radius:12px!important}
+#manche{position:absolute;left:30px;bottom:70px;width:120px;height:120px;border-radius:50%;border:3px solid #fff7;background:#1b153066}
+#manche i{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:#fffb}
+</style>
+<div id="hud" hidden>
+  <div id="rouge"></div><div id="mire"></div><div id="jauge"><i></i></div>
+  <div id="haut"><div><div id="ko">0 K.-O.</div><span id="lieu"></span></div><span id="touches">Échap : menu</span></div>
+  <div id="msg" role="status"></div>
+  <div id="bas"><div id="pv"><i></i></div></div><div id="sorts"></div>
+  <div id="doigts" hidden><div id="manche"><i></i></div><button id="bs">Saut</button><button id="bl">Lancer</button><button id="bm">Menu</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="vue.js"></script>
+<script src="jeu.js"></script>
+</body>
+</html>

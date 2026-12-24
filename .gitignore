@@ -56,3 +56,8 @@ desktop.ini
 # --- Sorties des générateurs (copiées dans Assets par integrer.py) ---
 /Outils/GenerateurPersonnages/v5/
 __pycache__/
+
+# --- Données des pages web (créées par Outils/PagesWeb/prep.py) ---
+/Outils/PagesWeb/*/*.json
+/Outils/PagesWeb/*/vue.js
+!/Outils/PagesWeb/commun/vue.js

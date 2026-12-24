@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Six duos BoomerangFPS en 3D</title>
+<meta name="claude:search" content="Visionneuse 3D et cabine d'essayage de six animaux de jeu low-poly cubiques (lapin, chat moustachu, renard, panda roux, hamster, axolotl) avec leurs boomerangs. On choisit couleurs, tenue, boomerang, sorts et expression, on joue 14 animations et on passe en vue à la première personne. Fond sarcelle profond, façon turntable de modèle 3D.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#123534;--bg2:#0d2928;--ink:#f3ede3;--mut:#a9c3bf;--acc:#f08a3c;--line:#2a5452}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#184442;color:var(--ink);cursor:pointer}
+button:hover,select:hover{border-color:var(--acc)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b120c;font-weight:500}
+:focus-visible{outline:3px solid #ffd2a8;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:1320px;margin:0 auto;padding:20px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px 28px;align-items:start}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 24px;align-items:baseline;justify-content:space-between}
+h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05}
+header p{margin:0;color:var(--mut)}
+#scene{position:sticky;top:12px}
+#vue{width:100%;height:min(74vh,680px);display:block;border-radius:18px;background:radial-gradient(ellipse at 50% 40%,#1d4a48,var(--bg2) 70%);touch-action:none}
+#etat{position:absolute;left:18px;bottom:14px;color:var(--ink);font-weight:500;pointer-events:none}
+#outils{display:grid;gap:16px}
+#outils h2{margin:0 0 8px;font-size:17px;font-weight:500}
+.l{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.g label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.c label{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#scene{top:0;z-index:2}#vue{height:52vh}}
+</style>
+<main>
+  <header><h1 id="titre">Six duos</h1><p id="sous">Glisse pour tourner, molette pour zoomer.</p></header>
+  <div id="scene"><canvas id="vue" aria-label="Personnage en 3D"></canvas><div id="etat">Chargement…</div></div>
+  <div id="outils">
+    <section><h2>Personnage</h2><div class="l" id="persos"></div></section>
+    <section class="g">
+      <label>Couleurs<select id="variante"></select></label><label>Tenue<select id="tenue"></select></label>
+      <label>Boomerang<select id="boom"></select></label>
+      <label>Expression<select id="visage"><option value="">Selon l'animation</option><option>Normal</option><option>Concentre</option><option>Content</option><option>Etonne</option><option>Douleur</option><option>KO</option><option>Ferme</option></select></label>
+    </section>
+    <section><h2>Sorts sur le boomerang</h2><div class="l" id="sorts"></div></section>
+    <section><h2>Vue</h2><div class="l"><button id="v3" aria-pressed="true">Extérieure</button><button id="v1" aria-pressed="false">Première personne</button></div></section>
+    <section><h2 id="ha">Animations</h2><div class="l" id="anims"></div></section>
+    <section class="l c"><label><input type="checkbox" id="turn" checked> Rotation auto</label><label><input type="checkbox" id="hit"> Hitbox</label><label><input type="checkbox" id="os"> Squelette</label><label><input type="checkbox" id="lent"> Ralenti</label></section>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="vue.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const NOMS={Idle:'Repos',Course:'Course',Saut:'Saut',Chute:'Chute',Lancer:'Lancer',Rattrape:'Rattraper',Melee:'Corps à corps',Parade:'Parade',Esquive:'Esquive',Touche:'Touché',Etourdi:'Étourdi',Mort:'K.-O.',Victoire:'Victoire',Danse:'Danse',Charge:'Charger',Vide:'Main vide'};
+const VISAGES={Concentre:'Concentré',Etonne:'Étonné',KO:'K.-O.',Ferme:'Yeux fermés'};[...$('visage').options].forEach(o=>{if(VISAGES[o.value||o.text]){o.value=o.text;o.text=VISAGES[o.text]}});
+const {r:R,cam}=Vue.rendu($('vue'),32);
+const S=new THREE.Scene(),ctl=new THREE.OrbitControls(cam,$('vue'));cam.position.set(1.9,1.45,4.1);ctl.target.set(0,.86,0);ctl.enableDamping=true;ctl.minDistance=1;ctl.maxDistance=9;ctl.enablePan=false;
+S.add(new THREE.HemisphereLight(0xfff3e0,0x2b4f4c,.75));
+const sun=new THREE.DirectionalLight(0xffffff,1.3);sun.position.set(2.5,4,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.02;Object.assign(sun.shadow.camera,{left:-2.4,right:2.4,top:2.8,bottom:-1.5,near:.5,far:12});S.add(sun);
+const rim=new THREE.DirectionalLight(0x9fe3dc,.55);rim.position.set(-3,2,-3);S.add(rim);
+const sol=new THREE.Mesh(new THREE.CircleGeometry(1.6,40),new THREE.MeshStandardMaterial({color:new THREE.Color(0x24605b).convertSRGBToLinear(),roughness:1}));sol.rotation.x=-Math.PI/2;sol.receiveShadow=true;S.add(sol);
+const tour=new THREE.Group();S.add(tour);
+const hit=new THREE.Mesh(new THREE.CapsuleGeometry(.34,1.52-.68,6,16),new THREE.MeshBasicMaterial({color:0xf08a3c,wireframe:true,transparent:true,opacity:.4}));hit.position.y=.76;hit.visible=false;tour.add(hit);
+// Première personne : la caméra du bras regarde vers +Z, un adversaire en face
+const S1=new THREE.Scene(),cam1=new THREE.PerspectiveCamera(60,1,.02,60);cam1.rotation.y=Math.PI;S1.add(cam1);S1.add(new THREE.HemisphereLight(0xfff3e0,0x54706c,.9));const sun1=new THREE.DirectionalLight(0xffffff,1.15);sun1.position.set(-2,4,-3);S1.add(sun1);
+const pl=new THREE.Mesh(new THREE.CircleGeometry(14,40),new THREE.MeshStandardMaterial({color:new THREE.Color(0x24605b).convertSRGBToLinear(),roughness:1}));pl.rotation.x=-Math.PI/2;pl.position.y=-1.7;pl.position.z=6;S1.add(pl);
+const look={p:5,variante:0,tenue:0,boom:5,sorts:[]};let per=null,bras=null,adv=null,fps=false,anim='Idle',n0=0,fin=0,t=0,sk=null;
+async function charger(){
+  const n=++n0,d=PERSOS[look.p],l={perso:d.f,variante:look.variante,tenue:TENUES[look.tenue],boom:BOOMS[look.boom][0],sorts:look.sorts};
+  $('etat').textContent='Chargement…';
+  const [a,b]=await Promise.all([Vue.personnage(l),Vue.bras(l)]);if(n!==n0)return;
+  if(!adv){adv=await Vue.personnage({perso:'Pixel',variante:0,boom:'Eclair'});adv.objet.position.set(.55,-1.7,4.6);adv.objet.rotation.y=Math.PI;adv.objet.scale.setScalar(1.18);S1.add(adv.objet);adv.anim.jouer('Danse',0)}if(n!==n0)return;
+  if(per){tour.remove(per.objet);S.remove(sk)}if(bras)S1.remove(bras.objet);
+  per=a;bras=b;tour.add(per.objet);S1.add(bras.objet);sk=new THREE.SkeletonHelper(per.objet);sk.visible=$('os').checked;S.add(sk);
+  $('titre').textContent=d.nom+' et '+BOOMS[look.boom][1];boutons();jouer(anim);maj();
+}
+const act=()=>fps?bras.anim:per.anim;
+function boutons(){$('anims').innerHTML=Object.keys(act().actions).map(a=>`<button data-a="${a}">${NOMS[a]||a}</button>`).join('');$('ha').textContent=Object.keys(act().actions).length+' animations'+(fps?' du bras':'')}
+function jouer(a){if(!act().actions[a])a='Idle';anim=a;const s=act().actions[a];const d=act().jouer(a,.12);fin=s.loop===THREE.LoopOnce&&a!=='Mort'?t+d+.7:0;const tenir=!(a==='Vide');(fps?bras:per).boom.visible=tenir;marquer(a)}
+function marquer(a){document.querySelectorAll('#anims button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===a));$('etat').textContent=NOMS[a]||a}
+function maj(){document.querySelectorAll('#persos button').forEach((b,i)=>b.setAttribute('aria-pressed',i===look.p));document.querySelectorAll('#sorts button').forEach(b=>b.setAttribute('aria-pressed',look.sorts.includes(b.dataset.s)));
+  $('variante').innerHTML=PERSOS[look.p].variantes.map((v,i)=>`<option value="${i}">${v}</option>`).join('');for(const k of['variante','tenue','boom'])$(k).value=look[k];$('v3').setAttribute('aria-pressed',!fps);$('v1').setAttribute('aria-pressed',fps)}
+$('persos').innerHTML=PERSOS.map(p=>`<button>${p.nom}</button>`).join('');$('tenue').innerHTML=TENUES.map((x,i)=>`<option value="${i}">${x.nom}</option>`).join('');$('boom').innerHTML=BOOMS.map((x,i)=>`<option value="${i}">${x[1]}</option>`).join('');
+$('sorts').innerHTML=[['Feu','Feu'],['Glace','Glace'],['Explosif','Explosif'],['Multi','Multi'],['Chaos','Chaos']].map(([s,x])=>`<button data-s="${s}">${x}</button>`).join('');
+const err=e=>{$('etat').textContent='Erreur : '+e.message};
+$('persos').onclick=e=>{const b=e.target.closest('button');if(!b)return;look.p=look.boom=[...$('persos').children].indexOf(b);look.variante=0;charger().catch(err)};
+for(const k of['variante','tenue','boom'])$(k).onchange=e=>{look[k]=+e.target.value;charger().catch(err)};
+$('sorts').onclick=e=>{const s=e.target.closest('button')?.dataset.s;if(!s)return;look.sorts=look.sorts.includes(s)?look.sorts.filter(x=>x!==s):[...look.sorts,s];per.boom.userData.montrer(look.sorts);bras.boom.userData.montrer(look.sorts);maj()};
+$('anims').onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(a)jouer(a)};
+function mode(f){fps=f;boutons();jouer('Idle');maj();$('sous').textContent=f?'Ce que voit le joueur, son bras et son boomerang.':'Glisse pour tourner, molette pour zoomer.'}
+$('v3').onclick=()=>per&&mode(false);$('v1').onclick=()=>per&&mode(true);
+$('hit').onchange=e=>hit.visible=e.target.checked;$('os').onchange=e=>{if(sk)sk.visible=e.target.checked};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)$('turn').checked=false;
+function image(dt){
+  t+=dt;const v=$('lent').checked?.25:1;if(!per)return;if(fin&&t>fin/v*(v<1?1:1)&&v===1){fin=0;jouer('Idle')}
+  (fps?bras:per).anim.mixer.update(dt*v);
+  const x=$('visage').value;if(x)per.visages.forEach(n=>n.scale.setScalar(n.name==='Visage_'+x?1:.0001));
+  if(fps){adv?.anim.mixer.update(dt);cam1.aspect=cam.aspect;cam1.updateProjectionMatrix();R.render(S1,cam1)}
+  else{if($('turn').checked)tour.rotation.y+=dt*.35;ctl.update();R.render(S,cam)}
+}
+let av=0;const boucle=h=>{requestAnimationFrame(boucle);if(window.__stop)return;const dt=Math.min(.05,(h-av)/1000||0);av=h;image(dt)};
+window.__dbg={image,jouer,mode,look,charger,tour,cam,ctl,get per(){return per}};
+maj();Vue.paquet('nova',n=>{if(!per)$('etat').textContent=`Chargement… ${(n/1048576).toFixed(1)} Mo`});Vue.paquet('autres');charger().catch(err);requestAnimationFrame(boucle);
+}
+</script>
+</body>
+</html>
