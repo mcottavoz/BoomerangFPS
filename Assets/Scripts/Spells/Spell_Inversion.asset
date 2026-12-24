@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellInversion
   nomSpell: Inversion
   description: Inverse la direction du boomerang
-  icone: {fileID: 0}
+  icone: {fileID: 21300000, guid: ba8f466d053eb6de3052f2be6885bd02, type: 3}
   type: 1
   couleur: {r: 1, g: 0, b: 0.4, a: 1}
   cooldown: 0

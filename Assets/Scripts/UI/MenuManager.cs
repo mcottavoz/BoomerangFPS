@@ -40,7 +40,7 @@ namespace BoomerangFPS.UI
         private Dropdown listeArenes;
         private readonly List<Button> pastilles = new List<Button>();
         private readonly List<Button> boutonsPerso = new List<Button>();
-        private Text textePerso;
+        private Button boutonCouleurs, boutonTenue, boutonBoomerang;
         private ApercuPersonnageMenu apercu;
         private List<MapData> arenes = new List<MapData>();
         private int indexAstuce;
@@ -249,7 +249,7 @@ namespace BoomerangFPS.UI
 
         private void ConstruirePanneauJouer()
         {
-            panneauJouer = ConstructeurUI.Panneau(racine, "PanneauJouer", new Vector2(660, 880));
+            panneauJouer = ConstructeurUI.Panneau(racine, "PanneauJouer", new Vector2(660, 912));
             Decaler(panneauJouer);
             ConstructeurUI.Texte(panneauJouer, "JOUER", 38, FontStyle.Bold, TextAnchor.MiddleCenter, 54);
 
@@ -271,7 +271,7 @@ namespace BoomerangFPS.UI
             }
             ChoisirCouleur(ParametresJeu.Couleur);
 
-            // ─── Personnage (et son boomerang) ───
+            // ─── Personnage, couleurs, tenue, boomerang ───
             ConstructeurUI.Section(panneauJouer, "Ton personnage");
             RectTransform lignePerso = ConstructeurUI.Ligne(panneauJouer, 44);
             lignePerso.GetComponent<HorizontalLayoutGroup>().spacing = 6;
@@ -281,9 +281,13 @@ namespace BoomerangFPS.UI
                 var fiche = CataloguePersonnages.Tous[i];
                 boutonsPerso.Add(ConstructeurUI.BoutonColore(lignePerso, fiche.Court, () => ChoisirPersonnage(index), fiche.Couleur, 44, 16));
             }
-            textePerso = ConstructeurUI.Texte(panneauJouer, "", 19, FontStyle.Italic, TextAnchor.MiddleLeft, 28);
-            textePerso.color = ThemeUI.TexteDoux;
-            ChoisirPersonnage(ParametresJeu.Personnage);
+            // Un clic = le choix suivant (visuel seulement : aucun avantage en jeu)
+            RectTransform ligneLook = ConstructeurUI.Ligne(panneauJouer, 54);
+            ligneLook.GetComponent<HorizontalLayoutGroup>().spacing = 6;
+            boutonCouleurs = ConstructeurUI.BoutonColore(ligneLook, "", () => ModifierLook((ref Look l) => l.variante = (l.variante + 1) % CataloguePersonnages.NombreVariantes), ThemeUI.Secondaire, 54, 16);
+            boutonTenue = ConstructeurUI.BoutonColore(ligneLook, "", () => ModifierLook((ref Look l) => l.tenue = (l.tenue + 1) % CataloguePersonnages.Tenues.Length), ThemeUI.Secondaire, 54, 16);
+            boutonBoomerang = ConstructeurUI.BoutonColore(ligneLook, "", () => ModifierLook((ref Look l) => l.boomerang = (l.boomerang + 1) % CataloguePersonnages.Tous.Length), ThemeUI.Secondaire, 54, 16);
+            AfficherLook();
 
             // ─── Solo ───
             ConstructeurUI.Section(panneauJouer, "Solo contre l'IA");
@@ -325,8 +329,27 @@ namespace BoomerangFPS.UI
 
         private void ChoisirPersonnage(int index)
         {
-            ParametresJeu.Personnage = index;
-            int choisi = ParametresJeu.Personnage;
+            // Un nouveau personnage arrive avec son boomerang et ses couleurs d'origine ; la tenue est gardée
+            Look look = ParametresJeu.Look;
+            if (look.personnage != index) { look.personnage = index; look.boomerang = index; look.variante = 0; }
+            ParametresJeu.Look = look;
+            AfficherLook();
+        }
+
+        private delegate void Modification(ref Look look);
+
+        private void ModifierLook(Modification modifier)
+        {
+            Look look = ParametresJeu.Look;
+            modifier(ref look);
+            ParametresJeu.Look = look;
+            AfficherLook();
+        }
+
+        private void AfficherLook()
+        {
+            Look look = ParametresJeu.Look;
+            int choisi = look.personnage;
             for (int i = 0; i < boutonsPerso.Count; i++)
             {
                 Color c = CataloguePersonnages.Tous[i].Couleur;
@@ -335,9 +358,16 @@ namespace BoomerangFPS.UI
                 if (effet != null) { effet.couleurNormale = fond; effet.couleurSurvol = ThemeUI.Eclaircir(fond, 0.18f); }
                 boutonsPerso[i].GetComponent<Image>().color = fond;
             }
-            var fiche = CataloguePersonnages.Get(choisi);
-            if (textePerso != null) textePerso.text = $"{fiche.Nom}  ·  boomerang {fiche.Boomerang}";
-            if (apercu != null) apercu.Afficher(choisi);
+            Libelle(boutonCouleurs, "Couleurs", CataloguePersonnages.NomVariante(choisi, look.variante));
+            Libelle(boutonTenue, "Tenue", CataloguePersonnages.Tenues[look.tenue].Nom);
+            Libelle(boutonBoomerang, "Boomerang", CataloguePersonnages.Get(look.boomerang).Boomerang);
+            if (apercu != null) apercu.Afficher(look);
+        }
+
+        private static void Libelle(Button bouton, string titre, string valeur)
+        {
+            Text texte = bouton != null ? bouton.GetComponentInChildren<Text>() : null;
+            if (texte != null) texte.text = $"<size=12>{titre}</size>\n{valeur}  ›";
         }
 
         private void Statut(string texte, Color couleur)

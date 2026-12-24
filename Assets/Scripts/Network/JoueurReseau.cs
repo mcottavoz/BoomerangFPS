@@ -36,14 +36,14 @@ namespace BoomerangFPS.Network
         // Le joueur est recréé à chaque changement de scène : son PC renvoie son profil à chaque fois.
         [SyncVar(hook = nameof(OnPseudoChange))] private string pseudo = "Joueur";
         [SyncVar(hook = nameof(OnCouleurChange))] private int couleurIndex = 0;
-        [SyncVar(hook = nameof(OnPersonnageChange))] private int personnageIndex = Game.CataloguePersonnages.ParDefaut;
+        [SyncVar(hook = nameof(OnLookChange))] private int codeLook = Game.Look.ParDefaut.Code;
         [SyncVar] private int kills;
         [SyncVar] private int morts;
 
         public string Pseudo => pseudo;
         public int CouleurIndex => couleurIndex;
-        /// <summary>Personnage choisi (index dans CataloguePersonnages) : modèle et boomerang.</summary>
-        public int PersonnageIndex => Reseau.EnLigne ? personnageIndex : Game.ParametresJeu.Personnage; // hors réseau : choix local
+        /// <summary>Personnage, boomerang, couleurs et tenue choisis (visuel seulement).</summary>
+        public Game.Look Look => Reseau.EnLigne ? Game.Look.DepuisCode(codeLook) : Game.ParametresJeu.Look; // hors réseau : choix local
         public Color Couleur => Game.ParametresJeu.Palette[Mathf.Clamp(couleurIndex, 0, Game.ParametresJeu.Palette.Length - 1)];
         public int Kills => kills;
         public int Morts => morts;
@@ -71,9 +71,9 @@ namespace BoomerangFPS.Network
             MasquerTetePourMaCamera();
             AppliquerFov();
 
-            // Envoie mon profil (pseudo, couleur, personnage) au serveur, qui le diffuse à tous
+            // Envoie mon profil (pseudo, couleur, look) au serveur, qui le diffuse à tous
             if (Reseau.EnLigne)
-                CmdDefinirProfil(Game.ParametresJeu.Pseudo, Game.ParametresJeu.Couleur, Game.ParametresJeu.Personnage);
+                CmdDefinirProfil(Game.ParametresJeu.Pseudo, Game.ParametresJeu.Couleur, Game.ParametresJeu.Look.Code);
             apparence.MajVue(true);
 
             SurJoueurLocalPret?.Invoke(this);
@@ -82,16 +82,16 @@ namespace BoomerangFPS.Network
         public override void OnStartClient()
         {
             AppliquerCouleur();
-            apparence.Appliquer(personnageIndex);
+            apparence.Appliquer(Game.Look.DepuisCode(codeLook));
         }
 
         [Command]
-        private void CmdDefinirProfil(string nouveauPseudo, int nouvelleCouleur, int nouveauPersonnage)
+        private void CmdDefinirProfil(string nouveauPseudo, int nouvelleCouleur, int nouveauLook)
         {
-            personnageIndex = Game.CataloguePersonnages.Borner(nouveauPersonnage);
             // Le serveur ne fait pas confiance au client : il nettoie les valeurs
             pseudo = Game.ParametresJeu.NettoyerPseudo(nouveauPseudo);
             couleurIndex = Mathf.Clamp(nouvelleCouleur, 0, Game.ParametresJeu.Palette.Length - 1);
+            codeLook = Game.Look.DepuisCode(nouveauLook).Code; // corrige les numéros impossibles
             name = $"Player [{pseudo}]";
         }
 
@@ -101,9 +101,9 @@ namespace BoomerangFPS.Network
 
         private void OnPseudoChange(string ancien, string nouveau) => SurProfilChange?.Invoke(this);
 
-        private void OnPersonnageChange(int ancien, int nouveau)
+        private void OnLookChange(int ancien, int nouveau)
         {
-            apparence.Appliquer(nouveau);
+            apparence.Appliquer(Game.Look.DepuisCode(nouveau));
             SurProfilChange?.Invoke(this);
         }
 
@@ -201,7 +201,7 @@ namespace BoomerangFPS.Network
                 if (!Reseau.EnLigne)
                 {
                     MasquerTetePourMaCamera(); AppliquerFov();
-                    apparence.Appliquer(Game.ParametresJeu.Personnage);
+                    apparence.Appliquer(Game.ParametresJeu.Look);
                 }
                 return;
             }
@@ -259,7 +259,16 @@ namespace BoomerangFPS.Network
                 TargetRalentir(multiplicateur, duree);
             else
                 AppliquerRalentissement(multiplicateur, duree);
+
+            // Gelé sur place : tout le monde le voit étourdi
+            if (multiplicateur <= 0f)
+            {
+                if (Reseau.EnLigne && isServer) RpcEtourdi(duree);
+                else apparence.JouerEtourdi(duree);
+            }
         }
+
+        [ClientRpc] private void RpcEtourdi(float duree) => apparence.JouerEtourdi(duree);
 
         // Concept Mirror : une [TargetRpc] s'exécute uniquement chez le propriétaire de l'objet.
         [TargetRpc]

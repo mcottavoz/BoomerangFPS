@@ -2,28 +2,36 @@ using Mirror;
 using UnityEngine;
 using BoomerangFPS.Game;
 using BoomerangFPS.Network;
+using BoomerangFPS.Spells;
 
 namespace BoomerangFPS.Boomerang
 {
     /// <summary>
-    /// Remplace le visuel d'un boomerang (projectile ou boomerang tenu en main) par le modèle
-    /// du personnage qui l'a lancé. La physique, les colliders et la traînée ne changent pas :
-    /// seuls les MeshRenderer d'origine sont masqués, et le modèle est mis à la même taille.
+    /// Remplace le visuel d'un boomerang en vol par le modèle choisi par son lanceur, et lui ajoute
+    /// les accessoires des spells actifs (flammes, givre, mèche...). La physique, les colliders et la
+    /// traînée ne changent pas : seuls les MeshRenderer d'origine sont masqués, et le modèle est mis à la même taille.
     /// </summary>
     [DisallowMultipleComponent]
     public class ApparenceBoomerang : MonoBehaviour
     {
         private int indexActuel = -1;
+        private SortsVisuels sorts;
         private GameObject modele;
         private float tailleOrigine = -1f;
 
-        /// <summary>Habille ce boomerang avec celui du personnage n°index.</summary>
-        public static void Appliquer(GameObject cible, int indexPersonnage)
+        /// <summary>Habille ce boomerang avec le modèle n°index du catalogue.</summary>
+        public static void Appliquer(GameObject cible, int index)
+        {
+            if (cible != null) Obtenir(cible).Habiller(index);
+        }
+
+        /// <summary>Affiche les accessoires des spells actifs.</summary>
+        public static void AppliquerSorts(GameObject cible, SortsVisuels sorts)
         {
             if (cible == null) return;
-            var app = cible.GetComponent<ApparenceBoomerang>();
-            if (app == null) app = cible.AddComponent<ApparenceBoomerang>();
-            app.Habiller(indexPersonnage);
+            ApparenceBoomerang app = Obtenir(cible);
+            app.sorts = sorts;
+            if (app.modele != null) MettreSorts(app.modele, app.indexActuel, sorts);
         }
 
         /// <summary>Retrouve le lanceur par son netId (côté client comme serveur) et habille le boomerang.</summary>
@@ -35,7 +43,39 @@ namespace BoomerangFPS.Boomerang
             if (id == null && NetworkServer.active) NetworkServer.spawned.TryGetValue(netIdLanceur, out id);
             if (id == null) return;
             var joueur = id.GetComponent<JoueurReseau>();
-            if (joueur != null) Appliquer(cible, joueur.PersonnageIndex);
+            if (joueur != null) Appliquer(cible, joueur.Look.boomerang);
+        }
+
+        /// <summary>
+        /// Pose sur un modèle de boomerang les accessoires voulus. Le fichier {Boomerang}_Sorts.glb contient
+        /// un groupe par spell (Feu, Glace, Explosif, Multi, Chaos) : on n'allume que ceux qui servent.
+        /// </summary>
+        public static void MettreSorts(GameObject modeleBoomerang, int index, SortsVisuels sorts)
+        {
+            if (modeleBoomerang == null) return;
+            sorts &= ~SortsVisuels.Secondaire;
+            Transform groupe = modeleBoomerang.transform.Find("Sorts");
+            if (groupe == null)
+            {
+                if (sorts == SortsVisuels.Aucun) return;
+                GameObject source = CataloguePersonnages.ChargerSorts(index);
+                if (source == null) return;
+                GameObject go = AssembleurPersonnage.Poser(source, modeleBoomerang.transform);
+                go.name = "Sorts";
+                AssembleurPersonnage.MettreCalque(go, modeleBoomerang.layer);
+                groupe = go.transform;
+            }
+            foreach (SortsVisuels s in new[] { SortsVisuels.Feu, SortsVisuels.Glace, SortsVisuels.Explosif, SortsVisuels.Multi, SortsVisuels.Chaos })
+            {
+                Transform t = AssembleurPersonnage.Chercher(groupe, s.ToString());
+                if (t != null) t.gameObject.SetActive((sorts & s) != 0);
+            }
+        }
+
+        private static ApparenceBoomerang Obtenir(GameObject cible)
+        {
+            var app = cible.GetComponent<ApparenceBoomerang>();
+            return app != null ? app : cible.AddComponent<ApparenceBoomerang>();
         }
 
         private void Habiller(int index)
@@ -50,25 +90,22 @@ namespace BoomerangFPS.Boomerang
             if (tailleOrigine < 0f) tailleOrigine = TailleHorizontale(transform, true);
 
             if (modele != null) Destroy(modele);
-            modele = Instantiate(source, transform);
+            modele = AssembleurPersonnage.Poser(source, transform);
             modele.name = "Modele_" + CataloguePersonnages.Get(index).FichierBoomerang;
-            modele.transform.localPosition = Vector3.zero;
-            modele.transform.localRotation = Quaternion.identity;
-            modele.transform.localScale = Vector3.one;
-            foreach (Collider c in modele.GetComponentsInChildren<Collider>(true)) Destroy(c);
 
             float tailleModele = TailleHorizontale(modele.transform, false);
             if (tailleOrigine > 0.001f && tailleModele > 0.001f)
                 modele.transform.localScale = Vector3.one * (tailleOrigine / tailleModele);
 
-            // Même calque que le boomerang (ex : InvisibleAuJoueur pour le visuel en main)
-            foreach (Transform t in modele.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = gameObject.layer;
+            // Même calque que le boomerang
+            AssembleurPersonnage.MettreCalque(modele, gameObject.layer);
 
             // Masque l'ancien visuel (sans toucher aux colliders ni à la traînée)
             foreach (MeshRenderer r in GetComponentsInChildren<MeshRenderer>(true))
                 if (!r.transform.IsChildOf(modele.transform)) r.enabled = false;
 
             indexActuel = index;
+            MettreSorts(modele, index, sorts);
         }
 
         /// <summary>

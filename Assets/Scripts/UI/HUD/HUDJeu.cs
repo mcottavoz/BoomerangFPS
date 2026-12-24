@@ -59,7 +59,7 @@ namespace BoomerangFPS.UI
         private Text texteBoomerang;
         private RectTransform flecheBoomerang;
 
-        private readonly List<(Image fond, Text nom)> slotsSpells = new List<(Image, Text)>();
+        private readonly List<(Image fond, Image icone, Text nom)> slotsSpells = new List<(Image, Image, Text)>();
 
         private readonly List<(RectTransform rt, Image img, float fin, Vector3 source)> indicateurs = new List<(RectTransform, Image, float, Vector3)>();
 
@@ -249,18 +249,24 @@ namespace BoomerangFPS.UI
             List<SpellBase> actifs = spells != null ? spells.SpellsActifs : null;
             for (int i = 0; i < slotsSpells.Count; i++)
             {
-                (Image fond, Text nom) = slotsSpells[i];
+                (Image fond, Image icone, Text nom) = slotsSpells[i];
                 SpellBase s = actifs != null && i < actifs.Count ? actifs[i] : null;
                 if (s == null)
                 {
                     fond.color = new Color(1f, 1f, 1f, 0.08f);
                     nom.text = "";
+                    icone.enabled = false;
                     continue;
                 }
                 Color c = s.couleur;
                 c.a = 0.9f;
                 fond.color = s.type == TypeSpell.Positif ? c : Color.Lerp(c, Color.black, 0.45f);
-                nom.text = s.type == TypeSpell.Positif ? s.nomSpell : $"{s.nomSpell}\n<size=14>(malus)</size>";
+                icone.sprite = s.icone;
+                icone.enabled = s.icone != null;
+                // Avec une icône, le nom passe en petit dessous ; sans icône, il occupe toute la case
+                nom.fontSize = s.icone != null ? 13 : 18;
+                nom.alignment = s.icone != null ? TextAnchor.LowerCenter : TextAnchor.MiddleCenter;
+                nom.text = s.type == TypeSpell.Positif || s.icone != null ? s.nomSpell : $"{s.nomSpell}\n<size=14>(malus)</size>";
             }
         }
 
@@ -514,8 +520,14 @@ namespace BoomerangFPS.UI
                                           new Vector2(16 + i * 150, 14), new Vector2(140, 84));
                 slot.pivot = Vector2.zero;
                 Image fond = HUDOutils.Barre(slot, Color.clear);
+                RectTransform zoneIcone = Rect("Icone", slot, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0, -4), new Vector2(58, 58));
+                zoneIcone.pivot = new Vector2(0.5f, 1f);
+                Image icone = zoneIcone.gameObject.AddComponent<Image>();
+                icone.preserveAspect = true;
+                icone.raycastTarget = false;
+                icone.enabled = false;
                 Text nom = Txt(Rect("Nom", slot, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-8, -8)), "", 18, TextAnchor.MiddleCenter, FontStyle.Bold);
-                slotsSpells.Add((fond, nom));
+                slotsSpells.Add((fond, icone, nom));
             }
         }
 

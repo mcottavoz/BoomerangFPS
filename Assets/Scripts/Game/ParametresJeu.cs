@@ -18,6 +18,10 @@ namespace BoomerangFPS.Game
         private const string CleCouleur = "Couleur";
         private const string CleAdresse = "DerniereAdresse";
         private const string ClePersonnage = "Personnage";
+        private const string CleBoomerang = "Boomerang";
+        private const string CleVariante = "Variante";
+        private const string CleTenue = "Tenue";
+        private const string CleMusique = "VolumeMusique";
 
         public const int LongueurMaxPseudo = 16;
 
@@ -36,6 +40,13 @@ namespace BoomerangFPS.Game
         {
             get => PlayerPrefs.GetFloat(CleVolume, 1f);
             set { PlayerPrefs.SetFloat(CleVolume, Mathf.Clamp01(value)); AudioListener.volume = Mathf.Clamp01(value); }
+        }
+
+        /// <summary>Volume de la musique seule (le volume général s'applique par-dessus).</summary>
+        public static float VolumeMusique
+        {
+            get => PlayerPrefs.GetFloat(CleMusique, 0.6f);
+            set => PlayerPrefs.SetFloat(CleMusique, Mathf.Clamp01(value));
         }
 
         public static float Sensibilite
@@ -93,6 +104,30 @@ namespace BoomerangFPS.Game
         {
             get => CataloguePersonnages.Borner(PlayerPrefs.GetInt(ClePersonnage, CataloguePersonnages.ParDefaut));
             set => PlayerPrefs.SetInt(ClePersonnage, CataloguePersonnages.Borner(value));
+        }
+
+        /// <summary>Look complet. Le boomerang est celui du personnage tant qu'on n'en a pas choisi un autre.</summary>
+        public static Look Look
+        {
+            get
+            {
+                int perso = Personnage;
+                return Look.DepuisCode(new Look
+                {
+                    personnage = perso,
+                    boomerang = CataloguePersonnages.Borner(PlayerPrefs.GetInt(CleBoomerang, perso)),
+                    variante = Mathf.Clamp(PlayerPrefs.GetInt(CleVariante, 0), 0, CataloguePersonnages.NombreVariantes - 1),
+                    tenue = Mathf.Clamp(PlayerPrefs.GetInt(CleTenue, 0), 0, CataloguePersonnages.Tenues.Length - 1),
+                }.Code);
+            }
+            set
+            {
+                value = Look.DepuisCode(value.Code);
+                PlayerPrefs.SetInt(ClePersonnage, value.personnage);
+                PlayerPrefs.SetInt(CleBoomerang, value.boomerang);
+                PlayerPrefs.SetInt(CleVariante, value.variante);
+                PlayerPrefs.SetInt(CleTenue, value.tenue);
+            }
         }
 
         public static string DerniereAdresse

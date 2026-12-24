@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellBoomerangExplosif
   nomSpell: Boomerang Explosif
   description: "Explosion de zone \xE0 l'impact"
-  icone: {fileID: 0}
+  icone: {fileID: 21300000, guid: 661d537e626f5cb9a1c9844aac68b710, type: 3}
   type: 0
   couleur: {r: 1, g: 0.2, b: 0, a: 1}
   cooldown: 12

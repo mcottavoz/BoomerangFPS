@@ -1,209 +1,316 @@
-using System.Collections.Generic;
 using UnityEngine;
 using BoomerangFPS.Boomerang;
 using BoomerangFPS.Game;
 using BoomerangFPS.Network;
+using BoomerangFPS.Spells;
 
 namespace BoomerangFPS.Player
 {
     /// <summary>
-    /// Habille le joueur avec le personnage choisi (modèle .glb rigué et animé) à la place
-    /// des cubes de "Personnage". Le gameplay ne change pas : CharacterController, caméra,
-    /// BoomerangLauncher et colliders restent ceux du prefab Player.
+    /// Habille le joueur avec le Look choisi à la place des cubes de "Personnage", et joue ses animations et ses bruits.
+    /// Le gameplay ne change pas : CharacterController, caméra, lancer et colliders restent ceux du prefab Player.
     ///
-    /// - Joueur LOCAL : le modèle est sur le calque "InvisibleAuJoueur" (ma caméra ne voit pas
-    ///   mon propre corps), on garde le bras droit en cubes et le boomerang en main, repeint.
-    /// - Joueurs DISTANTS : tout le personnage en cubes est masqué, on voit le modèle animé.
+    ///  - Joueurs DISTANTS : on voit le modèle animé.
+    ///  - Joueur LOCAL : son modèle est sur le calque "InvisibleAuJoueur" (ma caméra est dans ma tête),
+    ///    et un bras dédié est affiché devant la caméra (BrasPremierePersonne).
     ///
-    /// Animations (clips Legacy importés par glTFast) : Idle, Course, Saut, Lancer, Touche, Mort, Victoire.
-    /// Ajouté automatiquement par JoueurReseau : rien à placer dans le prefab.
+    /// Tout est déduit de l'état déjà synchronisé (position, vie, boomerang en vol) : aucun message réseau en plus.
+    /// Ajouté automatiquement par JoueurReseau. Si un modèle manque, les cubes d'origine restent affichés.
     /// </summary>
     [DisallowMultipleComponent]
     public class ApparencePersonnage : MonoBehaviour
     {
-        /// <summary>Hauteur du gabarit commun des modèles (pieds → haut de la tête), en mètres.</summary>
-        private const float HauteurModele = 1.52f;
+        private const float DureeEclair = 0.14f;      // teinte rouge quand on est touché
+        private const float LongueurFoulee = 1.9f;    // mètres entre deux bruits de pas
 
-        private static readonly HashSet<string> Boucles = new HashSet<string> { "Idle", "Course", "Victoire" };
-
-        public int Index { get; private set; } = -1;
         public GameObject Modele => modele;
 
+        private Look look;
+        private bool habille;
         private GameObject modele;
         private Animation anim;
-        private GameObject boomerangModele;   // BoomerangEnMain du modèle (vu par les autres)
-        private GameObject boomerangAncien;   // BoomerangVisuel du prefab (vu par ma caméra)
-        private Transform racineCubes;        // "Personnage" du prefab
-        private bool estLocal;
+        private Renderer[] rendus = new Renderer[0];
+        private Transform mainBoomerang;
+        private Transform racineCubes;
+        private BrasPremierePersonne bras;
 
         private CharacterController cc;
         private Health health;
-        private float pvPrecedents = -1f;
-        private bool mort;
+        private BoomerangLauncher lanceur;
+        private JoueurReseau joueur;
+        private SpellManager spells;
+        private int nombreSpells;
+
         private string clipCourant;
-        private float finClipUnique;
-        private Vector3 positionPrecedente;
-        private bool positionInitialisee;
+        private float finClipUnique, finEclair = -1f, finEtourdi = -1f, debutFin = -1f;
+        private bool mort, enVolAvant, etourdiAvant;
+        private float pvAvant = -1f;
+        private Vector3 positionAvant;
+        private bool positionConnue;
+        private float debutAirs = -1f, distancePas;
 
         private void Awake()
         {
             cc = GetComponent<CharacterController>();
             health = GetComponent<Health>();
-            racineCubes = Chercher(transform, "Personnage");
-            boomerangAncien = Chercher(transform, "BoomerangVisuel")?.gameObject;
+            lanceur = GetComponent<BoomerangLauncher>();
+            joueur = GetComponent<JoueurReseau>();
+            spells = GetComponent<SpellManager>();
+            if (spells != null) spells.surChangementSpells += SurSpells;
+            racineCubes = AssembleurPersonnage.Chercher(transform, "Personnage");
         }
 
-        /// <summary>Change de personnage (index dans CataloguePersonnages).</summary>
-        public void Appliquer(int index)
+        private void OnDestroy()
         {
-            index = CataloguePersonnages.Borner(index);
-            if (index == Index && modele != null) return;
+            if (spells != null) spells.surChangementSpells -= SurSpells;
+        }
 
-            GameObject source = CataloguePersonnages.ChargerModele(index);
-            if (source == null) return;
+        /// <summary>Un livre a été ramassé : bruit du spell, et accessoires sur le boomerang en main.</summary>
+        private void SurSpells(System.Collections.Generic.List<SpellBase> liste)
+        {
+            // Côté client, un remplacement arrive en deux temps (retrait puis ajout) : on n'annonce que l'ajout
+            if (liste.Count > 0 && (liste.Count > nombreSpells || Reseau.AAutorite(joueur)))
+            {
+                string son = VisuelsSpells.Son(liste[liste.Count - 1]);
+                if (son != null) SonsJeu.Jouer(son, PositionSon);
+            }
+            nombreSpells = liste.Count;
+            MajSorts();
+        }
+
+        private void MajSorts()
+        {
+            if (spells == null) return;
+            SortsVisuels sorts = VisuelsSpells.Accessoires(spells.SpellsActifs);
+            if (mainBoomerang != null && mainBoomerang.childCount > 0)
+                ApparenceBoomerang.MettreSorts(mainBoomerang.GetChild(0).gameObject, look.boomerang, sorts);
+            if (bras != null) bras.MettreSorts(sorts);
+        }
+
+        private bool EstLocal => Reseau.EstControleIci(joueur);
+
+        // ─────────────────────────────────────────────────────────
+        //  LOOK
+        // ─────────────────────────────────────────────────────────
+
+        public void Appliquer(Look nouveau)
+        {
+            if (habille && nouveau.Code == look.Code) return;
+
+            GameObject cree = AssembleurPersonnage.Creer(nouveau, transform);
+            if (cree == null) return; // modèle introuvable : on garde ce qui est affiché
 
             if (modele != null) Destroy(modele);
-            modele = Instantiate(source, transform);
-            modele.name = "Modele_" + CataloguePersonnages.Get(index).Fichier;
-            foreach (Collider c in modele.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            modele = cree;
+            look = nouveau;
+            habille = true;
 
             // Pieds au bas du CharacterController, même hauteur que la capsule
-            float hauteur = cc != null ? cc.height : 2f;
+            float hauteur = cc != null ? cc.height : 1.8f;
             float bas = cc != null ? cc.center.y - cc.height * 0.5f : 0f;
             modele.transform.localPosition = new Vector3(0f, bas, 0f);
             modele.transform.localRotation = Quaternion.identity;
-            modele.transform.localScale = Vector3.one * (hauteur / HauteurModele);
+            modele.transform.localScale = Vector3.one * (hauteur / AssembleurPersonnage.HauteurModele);
 
             anim = modele.GetComponentInChildren<Animation>();
-            if (anim != null)
-            {
-                anim.cullingType = AnimationCullingType.AlwaysAnimate;
-                foreach (AnimationState etat in anim)
-                    etat.wrapMode = Boucles.Contains(etat.name) ? WrapMode.Loop : WrapMode.ClampForever;
-                clipCourant = null;
-                Jouer("Idle", 0f);
-            }
-            else
-            {
-                Debug.LogWarning($"⚠️ {modele.name} n'a pas de composant Animation : dans l'Inspector du .glb, " +
-                                 "mets 'Animation Method' sur 'Legacy' puis Apply.", modele);
-            }
+            rendus = modele.GetComponentsInChildren<Renderer>(true);
+            mainBoomerang = AssembleurPersonnage.Chercher(modele.transform, "BoomerangEnMain");
+            clipCourant = null;
+            finClipUnique = 0f;
+            Jouer("Idle", 0f);
 
-            Transform bm = Chercher(modele.transform, "BoomerangEnMain");
-            boomerangModele = bm != null ? bm.gameObject : null;
+            // Les cubes d'origine ne servent plus (leurs scripts et colliders continuent de fonctionner)
+            if (racineCubes != null)
+                foreach (Renderer r in racineCubes.GetComponentsInChildren<Renderer>(true))
+                    if (!(r is TrailRenderer) && !(r is ParticleSystemRenderer)) r.enabled = false;
 
-            // Le boomerang tenu en main (vue à la 1re personne) prend aussi l'apparence choisie
-            if (boomerangAncien != null) ApparenceBoomerang.Appliquer(boomerangAncien, index);
-
-            Index = index;
-            MajVue(Reseau.EstControleIci(GetComponent<JoueurReseau>()));
+            MajVue(EstLocal);
         }
 
         /// <summary>Ce PC contrôle-t-il ce joueur ? Change ce que ma caméra voit.</summary>
         public void MajVue(bool local)
         {
-            estLocal = local;
             if (modele == null) return;
 
-            int calqueInvisible = LayerMask.NameToLayer("InvisibleAuJoueur");
-            int calque = local && calqueInvisible >= 0 ? calqueInvisible : gameObject.layer;
-            foreach (Transform t in modele.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = calque;
+            int invisible = LayerMask.NameToLayer("InvisibleAuJoueur");
+            AssembleurPersonnage.MettreCalque(modele, local && invisible >= 0 ? invisible : gameObject.layer);
 
-            if (racineCubes == null) return;
-            Transform brasDroit = Chercher(racineCubes, "BrasDroit");
-            Transform boom = boomerangAncien != null ? boomerangAncien.transform : null;
-            bool boomHabille = boom != null && Chercher(boom, "Modele_" + CataloguePersonnages.Get(Index).FichierBoomerang) != null;
-            var bloc = new MaterialPropertyBlock();
-            Color teinte = CataloguePersonnages.Get(Index).Couleur;
-
-            foreach (Renderer r in racineCubes.GetComponentsInChildren<Renderer>(true))
+            if (local)
             {
-                if (r is TrailRenderer || r is ParticleSystemRenderer) continue;
-
-                if (boom != null && r.transform.IsChildOf(boom))
-                {
-                    // Boomerang en main (vue 1re personne) : seulement pour moi, et l'ancien maillage reste masqué
-                    bool estNouveau = EstSousModele(r.transform, boom);
-                    r.enabled = local && (estNouveau || !boomHabille);
-                }
-                else if (brasDroit != null && r.transform.IsChildOf(brasDroit))
-                {
-                    // Mon bras droit en cubes reste visible dans ma vue, à la couleur du personnage
-                    r.enabled = local;
-                    r.GetPropertyBlock(bloc);
-                    bloc.SetColor("_BaseColor", teinte);
-                    bloc.SetColor("_Color", teinte);
-                    r.SetPropertyBlock(bloc);
-                }
-                else r.enabled = false;
+                Camera cam = GetComponentInChildren<Camera>(true);
+                if (bras == null && cam != null) bras = cam.gameObject.AddComponent<BrasPremierePersonne>();
+                if (bras != null) bras.Appliquer(look, lanceur, transform);
             }
+            else if (bras != null) Destroy(bras);
+            MajSorts();
         }
 
-        private static bool EstSousModele(Transform t, Transform arret)
+        // ─────────────────────────────────────────────────────────
+        //  ACTIONS (appelées sur tous les PC par le lanceur et le joueur)
+        // ─────────────────────────────────────────────────────────
+
+        public void JouerLancer()
         {
-            for (; t != null && t != arret; t = t.parent)
-                if (t.name.StartsWith("Modele_")) return true;
-            return false;
+            JouerUnique("Lancer");
+            if (bras != null) bras.JouerUnique("Lancer");
+            SonsJeu.Jouer("Lancer", PositionSon, EstLocal ? 0.7f : 1f);
         }
 
-        // ─────────────────────────────────────────────────────────
-        //  ANIMATIONS
-        // ─────────────────────────────────────────────────────────
+        public void JouerMelee()
+        {
+            JouerUnique("Melee");
+            if (bras != null) bras.JouerUnique("Melee");
+            SonsJeu.Jouer("Melee", PositionSon, EstLocal ? 0.7f : 1f);
+        }
 
-        /// <summary>Appelé par BoomerangLauncher au moment du lancer (sur tous les PC).</summary>
-        public void JouerLancer() => JouerUnique("Lancer");
+        /// <summary>Gelé ou assommé : étoiles autour de la tête pendant "duree" secondes.</summary>
+        public void JouerEtourdi(float duree)
+        {
+            if (Time.time >= finEtourdi) SonsJeu.Jouer("Gel", PositionSon);
+            finEtourdi = Mathf.Max(finEtourdi, Time.time + duree);
+        }
 
-        public void JouerVictoire() { if (anim != null) { finClipUnique = float.MaxValue; Jouer("Victoire", 0.15f); } }
+        private Vector3 PositionSon => transform.position + Vector3.up;
+
+        // ─────────────────────────────────────────────────────────
+        //  ÉTAT → ANIMATION ET SONS
+        // ─────────────────────────────────────────────────────────
 
         private void Update()
         {
-            if (anim == null) return;
+            if (!habille) return;
 
-            // Mort / dégâts : lus sur la santé (synchronisée chez tous)
-            if (health != null)
+            SuivreBoomerang();
+            if (finEclair >= 0f)
             {
-                if (!health.EstEnVie)
-                {
-                    if (!mort) { mort = true; finClipUnique = float.MaxValue; Jouer("Mort", 0.1f); }
-                    pvPrecedents = health.PvActuels;
-                    return;
-                }
-                if (mort) { mort = false; finClipUnique = 0f; Jouer("Idle", 0f); }
-                if (pvPrecedents >= 0f && health.PvActuels < pvPrecedents - 0.5f && Time.time >= finClipUnique)
-                    JouerUnique("Touche");
-                pvPrecedents = health.PvActuels;
+                float reste = Mathf.Clamp01((finEclair - Time.time) / DureeEclair);
+                AssembleurPersonnage.Teinter(rendus, Color.Lerp(Color.white, new Color(1f, 0.25f, 0.2f), reste));
+                if (reste <= 0f) finEclair = -1f;
             }
 
-            // Vitesse mesurée par le déplacement réel (marche aussi pour les joueurs distants)
-            if (!positionInitialisee) { positionPrecedente = transform.position; positionInitialisee = true; }
-            Vector3 v = Time.deltaTime > 0f ? (transform.position - positionPrecedente) / Time.deltaTime : Vector3.zero;
-            positionPrecedente = transform.position;
+            Vector3 v = MesurerVitesse();
+            if (SuivreVie()) return;
+
+            bool etourdi = Time.time < finEtourdi;
+            if (etourdiAvant && !etourdi) SonsJeu.Jouer("BrisGlace", PositionSon);
+            etourdiAvant = etourdi;
+
+            bool auSol = Mathf.Abs(v.y) < 1.5f;
+            float vitesse = new Vector2(v.x, v.z).magnitude;
+            SuivreSauts(auSol, v.y);
+            if (auSol) BruitsDePas(vitesse);
 
             if (Time.time < finClipUnique) return;
 
-            bool auSol = estLocal && cc != null && cc.enabled ? cc.isGrounded : Mathf.Abs(v.y) < 1.5f;
-            float vitesse = new Vector2(v.x, v.z).magnitude;
+            PartieReseau partie = PartieReseau.Instance;
+            bool gagnant = partie != null && partie.Terminee && joueur != null && partie.Gagnant == joueur.Pseudo;
+            if (!gagnant) debutFin = -1f;
+            else if (debutFin < 0f) debutFin = Time.time;
 
-            if (!auSol) Jouer("Saut", 0.1f);
+            if (gagnant) Jouer(Time.time - debutFin < 2f ? "Victoire" : "Danse", 0.2f); // pose, puis danse du personnage
+            else if (etourdi) Jouer("Etourdi", 0.1f);
+            else if (!auSol) Jouer(Time.time - debutAirs > 0.75f ? "Chute" : "Saut", 0.12f);
             else if (vitesse > 0.5f)
             {
                 Jouer("Course", 0.15f);
-                AnimationState course = anim["Course"];
+                AnimationState course = anim != null ? anim["Course"] : null;
                 if (course != null) course.speed = Mathf.Clamp(vitesse / 5f, 0.7f, 1.6f);
             }
             else Jouer("Idle", 0.2f);
         }
 
-        private void LateUpdate()
+        private Vector3 MesurerVitesse()
         {
-            // Le boomerang tenu par le modèle suit l'état du lanceur (en main ou en vol)
-            if (boomerangModele != null && boomerangAncien != null && boomerangModele.activeSelf != boomerangAncien.activeSelf)
-                boomerangModele.SetActive(boomerangAncien.activeSelf);
+            // Déplacement réel : marche aussi pour les joueurs distants (déplacés par le réseau)
+            if (!positionConnue) { positionAvant = transform.position; positionConnue = true; }
+            Vector3 d = transform.position - positionAvant;
+            positionAvant = transform.position;
+            if (Time.deltaTime <= 0f || d.sqrMagnitude > 9f) return Vector3.zero; // pause, ou téléportation
+            return d / Time.deltaTime;
+        }
+
+        private void SuivreBoomerang()
+        {
+            if (lanceur == null) return;
+            bool enVol = lanceur.BoomerangEnVol;
+            if (mainBoomerang != null)
+                foreach (Transform enfant in mainBoomerang)
+                    if (enfant.gameObject.activeSelf == enVol) enfant.gameObject.SetActive(!enVol);
+
+            if (enVolAvant && !enVol && !mort)
+            {
+                JouerUnique("Rattrape");
+                if (bras != null) bras.JouerUnique("Rattrape");
+                SonsJeu.Jouer("Rattraper", PositionSon, EstLocal ? 0.9f : 0.6f);
+            }
+            enVolAvant = enVol;
+        }
+
+        /// <returns>Vrai si le joueur est mort (plus rien d'autre à animer).</returns>
+        private bool SuivreVie()
+        {
+            if (health == null) return false;
+            float pv = health.PvActuels;
+
+            if (!health.EstEnVie)
+            {
+                if (!mort)
+                {
+                    mort = true;
+                    finEtourdi = -1f;
+                    etourdiAvant = false;
+                    Jouer("Mort", 0.08f);
+                    if (EstLocal) SonsJeu.Jouer2D("Mort"); else SonsJeu.Jouer("Elimination", PositionSon);
+                }
+                pvAvant = pv;
+                return true;
+            }
+
+            if (mort)
+            {
+                mort = false;
+                finClipUnique = 0f;
+                debutAirs = -1f;
+                Jouer("Idle", 0f);
+                SonsJeu.Jouer("Reapparition", PositionSon, 0.7f);
+            }
+            else if (pvAvant >= 0f && pv < pvAvant - 2f) // une brûlure (petits dégâts à chaque image) ne compte pas
+            {
+                finEclair = Time.time + DureeEclair;
+                if (Time.time >= finClipUnique) JouerUnique("Touche");
+                if (EstLocal) SonsJeu.Jouer2D("Degats"); else SonsJeu.Jouer("Impact", PositionSon);
+            }
+            pvAvant = pv;
+            return false;
+        }
+
+        private void SuivreSauts(bool auSol, float vitesseY)
+        {
+            if (!auSol && debutAirs < 0f)
+            {
+                debutAirs = Time.time;
+                if (vitesseY > 2.5f) SonsJeu.Jouer("Saut", transform.position, 0.6f);
+            }
+            else if (auSol && debutAirs >= 0f && Time.time - debutAirs > 0.08f)
+            {
+                if (Time.time - debutAirs > 0.3f) SonsJeu.Jouer("Atterrissage", transform.position, 0.7f);
+                debutAirs = -1f;
+            }
+        }
+
+        private void BruitsDePas(float vitesse)
+        {
+            if (vitesse < 1f) { distancePas = 0f; return; }
+            distancePas += vitesse * Time.deltaTime;
+            if (distancePas < LongueurFoulee) return;
+            distancePas -= LongueurFoulee;
+            SonsJeu.Jouer("Pas" + Random.Range(1, 4), transform.position, EstLocal ? 0.35f : 0.7f);
         }
 
         private void Jouer(string clip, float fondu)
         {
             if (anim == null || clipCourant == clip || anim[clip] == null) return;
+            anim[clip].time = 0f;
             if (fondu <= 0f) anim.Play(clip); else anim.CrossFade(clip, fondu);
             clipCourant = clip;
         }
@@ -215,14 +322,6 @@ namespace BoomerangFPS.Player
             anim.CrossFade(clip, 0.05f);
             clipCourant = clip;
             finClipUnique = Time.time + anim[clip].length * 0.92f;
-        }
-
-        private static Transform Chercher(Transform racine, string nom)
-        {
-            if (racine == null) return null;
-            foreach (Transform t in racine.GetComponentsInChildren<Transform>(true))
-                if (t.name == nom) return t;
-            return null;
         }
     }
 }

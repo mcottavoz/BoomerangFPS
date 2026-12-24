@@ -38,7 +38,7 @@ def corps_commun(p, c):
     path = [(0, y, 0) for y in ty]
     p.add(orient_path(sweep(path, tr, profile=CP, ref=(1, 0, 0), sy=0.84), path), c["corps"], w_torso)
     if c.get("ventre"):
-        p.add(cbox((0, 0.76, 0.17), (0.15, 0.19, 0.045), 0.04), c["ventre"], w_torso)
+        p.add(cbox((0, 0.76, 0.182), (0.15, 0.19, 0.045), 0.04), c["ventre"], w_torso)
     p.add(cbox(HEAD_C, HEAD_H, 0.075), c["tete"], rigid("Head"))
     for s in (1, -1):
         ap = [(s * x, 0.95, 0) for x in (0.10, 0.19, 0.28, 0.365, 0.43, 0.50)]
@@ -175,7 +175,7 @@ def nougat():
                          "Oeil": (30, 22, 20), "Blanc": (255, 255, 255)})
     corps_commun(p, dict(corps="Roux", ventre=None, tete="Roux", bras="Brun", main="Brun",
                          cuisse="Brun", mollet="Brun", pied="Brun"))
-    p.add(cbox((0, 0.74, 0.17), (0.15, 0.17, 0.04), 0.035), "Brun", w_torso)  # ventre sombre du panda roux
+    p.add(cbox((0, 0.74, 0.186), (0.15, 0.17, 0.04), 0.035), "Brun", w_torso)  # ventre sombre du panda roux
     p.add(cbox(H((0, -0.10, 0.03)), (0.11, 0.07, 0.04), 0.025), "Blanc2", rigid("Head"))
     p.add(cbox(H((0, -0.07, 0.075)), (0.03, 0.022, 0.012), 0.008), "Oeil", rigid("Head"))
     for s in (1, -1):

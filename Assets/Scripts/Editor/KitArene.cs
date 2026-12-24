@@ -248,6 +248,7 @@ namespace BoomerangFPS.EditorTools
             public readonly Transform racine, geometrie, pieges, apparitions, livres;
             public readonly Material sol, mur, deco, accent;
             private readonly Scene scene;
+            private Transform decor;
 
             public Constructeur(Scene scene, Theme theme)
             {
@@ -373,6 +374,28 @@ namespace BoomerangFPS.EditorTools
                 var p = new GameObject($"PointLivre_{livres.childCount + 1}");
                 p.transform.SetParent(livres, false);
                 p.transform.position = piedSol + Vector3.up * 1f;
+            }
+
+            /// <summary>Boîte de collision invisible (le décor visible est posé séparément).</summary>
+            public void Collision(Vector3 centre, Vector3 taille, Quaternion rotation, bool sol)
+            {
+                var go = new GameObject(sol ? "ColSol" : "Col") { layer = sol ? LayerSol : 0 };
+                go.transform.SetParent(geometrie, false);
+                go.transform.SetPositionAndRotation(centre, rotation);
+                go.AddComponent<BoxCollider>().size = taille;
+                Statique(go);
+            }
+
+            /// <summary>Pièce de décor (.glb) : visuel seulement, sans collision.</summary>
+            public void Decor(GameObject modele, Vector3 position, float rotationY, Vector3 echelle, Material matiere)
+            {
+                if (decor == null) decor = Enfant("Decor");
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(modele, scene);
+                go.transform.SetParent(decor, false);
+                go.transform.SetPositionAndRotation(position, Quaternion.Euler(0, rotationY, 0));
+                go.transform.localScale = echelle;
+                foreach (Renderer r in go.GetComponentsInChildren<Renderer>()) r.sharedMaterial = matiere;
+                foreach (Transform t in go.GetComponentsInChildren<Transform>()) Statique(t.gameObject);
             }
 
             // ─── Pièges (instances des prefabs du kit) ───

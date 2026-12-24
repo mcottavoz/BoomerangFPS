@@ -49,6 +49,7 @@ namespace BoomerangFPS.Arena
                 Vector3 horizontal = transform.TransformDirection(new Vector3(propulsion.x, 0f, propulsion.z));
                 mouvement.Propulser(new Vector3(horizontal.x, propulsion.y, horizontal.z));
                 dernierSaut = Time.time;
+                BoomerangFPS.Game.SonsJeu.Jouer("Tremplin", transform.position);
             }
 
             Animer();

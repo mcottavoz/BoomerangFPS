@@ -9,20 +9,10 @@ import json, os
 import numpy as np
 from scipy.spatial import ConvexHull
 from geo import rot, xf, cone, sweep, fix_winding, cbox, chamfer_profile
-from glb import GLB
-from build import orient_path, flat_prim
+from build import orient_path
+from commun import PALETTE, COULEURS, tube, cone_, bille, cristal, extrude, regulier, etoile, anneau
+from noyau import Glb
 
-PAL = {
-    "Herbe": (126, 190, 104), "Herbe2": (102, 166, 88), "Terre": (152, 108, 78), "Terre2": (124, 88, 64),
-    "Sable": (234, 208, 150), "Sable2": (214, 184, 126), "Pierre": (170, 172, 180), "Pierre2": (138, 140, 152),
-    "Pierre3": (112, 114, 128), "Bois": (184, 130, 84), "Bois2": (150, 102, 64), "Bois3": (118, 80, 52),
-    "Brique": (198, 112, 92), "Joint": (226, 214, 196), "Lave": (246, 112, 46), "Lave2": (255, 184, 64),
-    "Basalte": (72, 64, 70), "Basalte2": (96, 86, 92), "Glace": (184, 226, 242), "Glace2": (226, 244, 252),
-    "Feuille": (98, 172, 96), "Feuille2": (74, 142, 84), "Sapin": (62, 128, 96), "Tronc": (120, 84, 58),
-    "Metal": (112, 120, 134), "Tuile": (192, 84, 72), "Blanc": (242, 238, 230), "Jaune": (244, 200, 72),
-    "Eau": (92, 172, 222), "Eau2": (150, 206, 240), "Rose": (236, 140, 160), "Violet": (170, 130, 210),
-    "Lumiere": (255, 226, 140), "Champi": (226, 84, 76), "Fleur": (240, 120, 150), "Orange": (246, 150, 70), "Bleuet": (110, 140, 230),
-}
 CP = chamfer_profile(0.6)
 rng = np.random.default_rng(7)
 
@@ -716,31 +706,382 @@ def _(a):
             fleur(a, x + 0.04, z, h=rng.uniform(0.15, 0.25), coul=rng.choice(["Fleur", "Blanc", "Jaune", "Bleuet", "Orange"]), y=0.04)
 
 
+# ═════════════════════════════════════════════ GRANDES DALLES 4 x 4 m (légères : à utiliser pour les grandes surfaces)
+def pave(a, x0, x1, z0, z1, mat, h=.0, ep=.09, j=.02, b=.035):
+    """Pavé à dessus plat et bords biseautés (14 triangles)."""
+    p = [(x0 + j, z0 + j), (x1 - j, z0 + j), (x1 - j, z1 - j), (x0 + j, z1 - j)]
+    q = [(x0 + j + b, z0 + j + b), (x1 - j - b, z0 + j + b), (x1 - j - b, z1 - j - b), (x0 + j + b, z1 - j - b)]
+    H_ = [(x, h, z) for x, z in q]; M = [(x, h - b * .8, z) for x, z in p]; B2_ = [(x, h - ep, z) for x, z in p]
+    T = [[H_[0], H_[2], H_[1]], [H_[0], H_[3], H_[2]]]
+    for A, C in ((H_, M), (M, B2_)):
+        for i in range(4):
+            k = (i + 1) % 4
+            T += [[A[i], A[k], C[k]], [A[i], C[k], C[i]]]
+    a.add(fix_winding(np.array(T), ((x0 + x1) / 2, h - ep / 2, (z0 + z1) / 2)), mat)
+
+
+@asset("Grand_Sol_Herbe", "Sols", "Grande dalle d'herbe 4 x 4 m, légère")
+def _(a):
+    a.box((0, -.16, 0), (2, .09, 2), "Terre", .04); a.box((0, -.04, 0), (2, .04, 2), "Herbe", .02)
+    for _ in range(6):
+        plaque(a, *rng.uniform(-1.6, 1.6, 2), rng.uniform(.25, .5), "Herbe2", y=-.002)
+    for _ in range(9):
+        touffe(a, *rng.uniform(-1.85, 1.85, 2), n=2)
+    for _ in range(2):
+        caillou(a, *rng.uniform(-1.8, 1.8, 2), rng.uniform(.04, .08))
+
+
+@asset("Grand_Sol_Neige", "Sols", "Grande dalle de neige 4 x 4 m, légère")
+def _(a):
+    a.box((0, -.125, 0), (2, .125, 2), "Neige", .04)
+    for _ in range(6):
+        plaque(a, *rng.uniform(-1.5, 1.5, 2), rng.uniform(.3, .6), rng.choice(["Blanc", "Glace2"]), y=0, ep=rng.uniform(.01, .03))
+
+
+@asset("Grand_Sol_Paves", "Sols", "Grande dalle de pavés 4 x 4 m, légère")
+def _(a):
+    a.box((0, -.17, 0), (2, .08, 2), "Terre2", .02); a.box((0, -.075, 0), (1.995, .02, 1.995), "Pierre3", .004)
+    for j in range(8):
+        x = -2.0
+        while x < 1.99:
+            w = min(rng.uniform(.45, .8), 2 - x)
+            if 2 - x - w < .3:
+                w = 2 - x
+            pave(a, x, x + w, -2 + .5 * j, -1.5 + .5 * j, rng.choice(["Pierre", "Pierre2", "Pierre", "Joint"], p=[.45, .35, .12, .08]), h=rng.uniform(-.012, 0))
+            x += w
+    for _ in range(3):
+        touffe(a, *rng.uniform(-1.8, 1.8, 2), h=.07, y=-.03, n=2)
+
+
+@asset("Grand_Sol_Glace", "Sols", "Lac gelé 4 x 4 m")
+def _(a):
+    a.box((0, -.125, 0), (2, .125, 2), "Glace", .03)
+    for _ in range(8):
+        a.box((rng.uniform(-1.6, 1.6), .001, rng.uniform(-1.6, 1.6)), (rng.uniform(.15, .5), .003, .022), rng.choice(["Glace2", "Neige"]), .001, R=rot(0, rng.uniform(20, 70), 0))
+
+
+# ═════════════════════════════════════════════ PIÈCES DE THÈME
+@asset("Haie", "Jardin", "Haie taillée 2 m, 1,2 m de haut, avec fleurs")
+def _(a):
+    a.box((0, .6, 0), (1.0, .6, .28), "Feuille2", .08)
+    for _ in range(9):
+        s = rng.choice([-1, 1])
+        a.box((rng.uniform(-.85, .85), rng.uniform(.25, 1.1), s * .285), (rng.uniform(.08, .16), rng.uniform(.06, .12), .02), "Feuille", .02)
+    for _ in range(7):
+        a.box((rng.uniform(-.9, .9), rng.uniform(.3, 1.12), rng.choice([-1, 1]) * .31), (.045, .045, .02), rng.choice(["Fleur", "Blanc", "Rose"]), .014, R=rot(0, 0, 45))
+
+
+@asset("Arche_Fleurie", "Jardin", "Arche de bois couverte de roses, passage de 2 m")
+def _(a):
+    for s in (-1, 1):
+        for z in (-.22, .22):
+            a.box((s * 1.15, 1.2, z), (.06, 1.2, .06), "Bois2", .015)
+        for y in (.5, 1.1, 1.7):
+            a.box((s * 1.15, y, 0), (.03, .03, .22), "Bois", .008)
+    for z in (-.22, .22):
+        P = [(1.15 * np.cos(t), 2.35 + .62 * np.sin(t), z) for t in np.linspace(0, np.pi, 9)]
+        a.add(tube(P, [.07] * 9, 6, ref=(0, 0, 1)), "Bois2")
+    for t in np.linspace(.0, np.pi, 12):
+        a.box((1.16 * np.cos(t), 2.38 + .64 * np.sin(t), rng.uniform(-.08, .08)), (.2, .13, .3), "Feuille2" if rng.random() < .5 else "Feuille", .06, R=rot(0, 0, np.degrees(t) - 90))
+    for t in np.linspace(.1, np.pi - .1, 13):
+        a.add(bille((1.22 * np.cos(t), 2.42 + .74 * np.sin(t), rng.uniform(-.3, .3)), .075, 6, 4), rng.choice(["Fleur", "Rose", "Blanc"]))
+    for s in (-1, 1):
+        for y in (.3, .8, 1.4, 1.95):
+            a.box((s * 1.17, y, rng.uniform(-.2, .2)), (.12, .13, .14), "Feuille2", .05)
+
+
+@asset("Fontaine", "Jardin", "Fontaine ronde à deux vasques, 3 m de large")
+def _(a):
+    cyl((0, 0, 0), 1.5, .16, 10, "Pierre2", a.parts)
+    a.add(anneau(1.32, .17, 10, 4, None, (0, .42, 0), (1, 1.5, 1)), "Pierre")
+    cyl((0, .16, 0), 1.25, .26, 10, "Eau", a.parts)
+    a.add(tube([(0, .3, 0), (0, .9, 0), (0, 1.35, 0)], [.26, .15, .2], 8), "Pierre2")
+    a.add(tube([(0, 1.3, 0), (0, 1.42, 0), (0, 1.55, 0)], [.2, .55, .68], 10), "Pierre")
+    cyl((0, 1.5, 0), .58, .07, 10, "Eau2", a.parts)
+    a.add(tube([(0, 1.5, 0), (0, 1.9, 0)], [.1, .07], 6), "Pierre2")
+    a.add(bille((0, 2.0, 0), .16, 8, 6), "Eau2")
+    for k in range(6):
+        t = k * np.pi / 3
+        d = np.array([np.cos(t), 0, np.sin(t)])
+        a.add(tube([d * .62 + [0, 1.55, 0], d * .82 + [0, 1.4, 0], d * .95 + [0, .9, 0], d * 1.0 + [0, .42, 0]], [.03, .045, .04, .03], 5, ref=(0, .1, 1)), "Eau2")
+
+
+@asset("Cerisier", "Jardin", "Cerisier en fleurs, ~4,5 m, pétales au sol")
+def _(a):
+    a.add(tube([(0, 0, 0), (.12, .8, 0), (-.05, 1.5, .1), (.15, 2.3, 0)], [.26, .19, .16, .11], profile=CP, ref=(1, 0, 0)), "Tronc")
+    a.add(tube([(-.03, 1.45, .1), (-.5, 2.0, .3), (-.8, 2.5, .35)], [.11, .08, .05], 5, ref=(1, 0, 0)), "Tronc")
+    for c, r, m in (((.2, 2.9, 0), 1.0, "Cerisier"), ((-.85, 2.8, .35), .68, "Cerisier2"), ((.85, 2.6, -.35), .62, "Cerisier2"), ((.1, 3.6, .1), .68, "Cerisier"), ((-.3, 2.7, -.7), .6, "Cerisier")):
+        a.box(c, (r, r * .68, r), m, r * .3, R=rot(rng.uniform(-8, 8), rng.uniform(0, 80), 0))
+    for _ in range(16):
+        t, d = rng.uniform(0, 6.3), rng.uniform(.4, 1.6)
+        a.box((d * np.cos(t), .006, d * np.sin(t)), (.04, .004, .025), rng.choice(["Cerisier", "Cerisier2"]), .002, R=rot(0, rng.uniform(0, 180), 0))
+
+
+@asset("Banc", "Jardin", "Banc de jardin, 1,8 m")
+def _(a):
+    for s in (-1, 1):
+        a.box((s * .7, .22, 0), (.06, .22, .22), "Pierre2", .02)
+    for z in (-.15, 0, .15):
+        a.box((0, .47, z), (.9, .03, .065), "Bois", .012)
+    for y in (.68, .86):
+        a.box((0, y, -.26), (.9, .06, .022), "Bois", .012, R=rot(-8, 0, 0))
+    for s in (-1, 1):
+        a.box((s * .7, .68, -.23), (.035, .26, .03), "Bois3", .01, R=rot(-8, 0, 0))
+
+
+@asset("Sol_Neige", "Temple", "Neige avec congères et traces")
+def _(a):
+    a.box((0, -.125, 0), (1, .125, 1), "Neige", .05)
+    for _ in range(4):
+        a.box((*rng.uniform(-.6, .6, 1), .0, rng.uniform(-.6, .6)), (rng.uniform(.15, .32), .03, rng.uniform(.12, .22)), "Blanc", .025, R=rot(0, rng.uniform(0, 90), 0))
+    for k in range(4):
+        a.box((-.5 + .32 * k, .001, .15 * (-1) ** k), (.055, .004, .09), "Glace", .003, R=rot(0, 62, 0))
+
+
+@asset("Sol_Temple", "Temple", "Dalle du temple gravée d'un boomerang, givrée")
+def _(a):
+    a.box((0, -.15, 0), (1, .1, 1), "Pierre3", .02)
+    a.box((0, -.05, 0), (.98, .05, .98), "Pierre2", .04)
+    a.box((0, -.042, 0), (.80, .05, .80), "Pierre", .02)
+    v = np.array([(-.5, -.2), (0, .3), (.5, -.2), (.42, -.33), (0, .06), (-.42, -.33)])
+    a.add(extrude(v, .0, .016, .02, rot(-90, 0, 0), (0, 0, 0)), "GelE")
+    for sx, sz in ((-1, -1), (1, 1)):
+        a.box((sx * .82, .008, sz * .84), (.14, .014, .1), "Neige", .012, R=rot(0, 20, 0))
+
+
+@asset("Mur_Temple", "Temple", "Mur du temple 2 x 3 m, corniche et stalactites")
+def _(a):
+    appareil(a, rangs=5, mats=("Pierre2", "Pierre"), ep=.4)
+    a.box((0, 3.08, 0), (1.0, .09, .27), "Pierre", .03)
+    a.box((0, 3.2, 0), (.99, .05, .24), "Neige", .04)
+    for x in (-.85, -.6, -.3, .1, .4, .8):
+        for s in (-1, 1):
+            a.add(cone_((x + rng.uniform(-.05, .05), 3.0, s * .23), .05, rng.uniform(.18, .5), 5, rot(180, 0, 0)), "Glace")
+    for s in (-1, 1):
+        a.add(extrude(regulier(4, .16, 0), 0, .03, .1, rot(0, 0 if s > 0 else 180, 0), (0, 1.75, s * .2)), "GelE")
+
+
+@asset("Mur_Glace", "Temple", "Blocs de glace translucides 2 x 2 m")
+def _(a):
+    for r in range(3):
+        n = 2 if r % 2 else 3
+        for i in range(n):
+            w = 2 / n
+            a.box((-1 + w * (i + .5), .34 + .67 * r, rng.uniform(-.03, .03)), (w / 2 - .012, .325, .24), ("Glace", "Glace2", "Cristal")[(i + r) % 3 if rng.random() < .8 else 2], .05)
+    a.box((0, 2.04, 0), (.97, .05, .23), "Neige", .04)
+
+
+@asset("Pilier_Temple", "Temple", "Colonne du temple 4 m prise dans la glace")
+def _(a):
+    a.box((0, .15, 0), (.5, .15, .5), "Pierre2", .04)
+    a.add(tube([(0, .3, 0), (0, 3.6, 0)], [.33, .29], profile=CP, ref=(1, 0, 0)), "Pierre")
+    for y in (1.0, 2.9):
+        a.add(tube([(0, y, 0), (0, y + .12, 0)], [.37, .37], profile=CP, ref=(1, 0, 0)), "Pierre2")
+    a.box((0, 3.75, 0), (.48, .15, .48), "Pierre2", .04); a.box((0, 3.94, 0), (.44, .06, .44), "Neige", .05)
+    for k in range(5):
+        t = k * 1.3
+        for tr, m in zip(cristal((.36 * np.cos(t), .1, .36 * np.sin(t)), .12, rng.uniform(.5, 1.2), rot(18 * np.sin(t), 0, -18 * np.cos(t))), ("Glace", "Cristal")):
+            a.add(tr, m)
+
+
+@asset("Statue_Boomerang", "Temple", "Statue : grand boomerang d'or sur un socle givré, 3,2 m")
+def _(a):
+    a.box((0, .2, 0), (1.0, .2, 1.0), "Pierre3", .05); a.box((0, .6, 0), (.75, .2, .75), "Pierre2", .05); a.box((0, 1.0, 0), (.5, .2, .5), "Pierre", .05)
+    v = np.array([(-1.1, -.35), (0, .75), (1.1, -.35), (.92, -.66), (0, .18), (-.92, -.66)])
+    a.add(tube([(0, 1.15, 0), (0, 2.0, 0), (0, 2.42, 0)], [.22, .13, .11], 6), "Pierre2")
+    a.add(extrude(v, -.13, .13, .06, None, (0, 2.1, 0)), "Or")
+    for s in (-1, 1):
+        a.add(extrude(np.array([(s * 1.1, -.35), (s * .86, -.11), (s * .66, -.4), (s * .92, -.66)]), -.15, .15, .06, None, (0, 2.1, 0)), "Cristal")
+    a.add(extrude(regulier(6, .17), -.17, .17, .12, None, (0, 2.48, 0)), "GelE")
+    for x, z in ((.8, .8), (-.85, .7), (.7, -.85), (-.75, -.8)):
+        a.box((x, .42, z), (.16, .05, .13), "Neige", .04)
+
+
+@asset("Sapin_Neige", "Temple", "Sapin enneigé, ~4,5 m")
+def _(a):
+    a.box((0, .5, 0), (.17, .5, .17), "Tronc", .03)
+    for i, (y, r) in enumerate(((.9, 1.1), (1.8, .85), (2.6, .62), (3.3, .4))):
+        a.add(cone_((0, y, 0), r, 1.25, 6, rot(0, 15 * i, 0)), "SapinNeige")
+        a.add(cone_((0, y + .52, 0), r * .62, .78, 6, rot(0, 15 * i, 0)), "Neige")
+    a.box((0, .02, 0), (.7, .04, .6), "Neige", .035)
+
+
+@asset("Cristaux_Glace", "Temple", "Grand amas de cristaux de glace, 2,2 m (couverture)")
+def _(a):
+    for x, z, h, ax, az, r, m in ((0, 0, 2.1, 0, 4, .34, "Cristal"), (.5, .15, 1.4, 8, -24, .24, "Glace"), (-.5, .2, 1.5, 6, 22, .26, "Glace"), (.1, -.45, 1.1, -26, 0, .2, "Cristal"), (.05, .5, .8, 28, 8, .17, "Glace2")):
+        for tr, c in zip(cristal((x, -.05, z), r, h, rot(ax, 0, az)), (m, "Glace2" if m != "Glace2" else "Cristal")):
+            a.add(tr, c)
+    a.box((0, .06, 0), (.75, .07, .65), "Neige", .06)
+
+
+@asset("Brasero", "Temple", "Brasero à flamme bleue, 1,4 m")
+def _(a):
+    for k in range(3):
+        t = k * 2 * np.pi / 3
+        a.add(tube([(.34 * np.cos(t), 0, .34 * np.sin(t)), (.16 * np.cos(t), .8, .16 * np.sin(t))], [.04, .04], 5, ref=(0, .1, 1)), "Metal")
+    a.add(tube([(0, .72, 0), (0, .85, 0), (0, 1.0, 0)], [.14, .32, .4], 8), "Metal")
+    a.add(cone_((0, .96, 0), .27, .55, 6), "GelE"); a.add(cone_((.1, .96, .06), .15, .34, 5, rot(0, 0, -12)), "Neige"); a.add(cone_((-.12, .96, -.03), .15, .38, 5, rot(0, 0, 12)), "Cristal")
+
+
+def etal(a, c1, c2, fruits):
+    for sx in (-1, 1):
+        for sz, h in ((-.6, 2.35), (.6, 2.0)):
+            a.box((sx * 1.05, h / 2, sz), (.05, h / 2, .05), "Bois3", .012)
+    a.box((0, .45, .25), (1.0, .42, .42), "Bois2", .03); a.box((0, .9, .25), (1.1, .045, .5), "Bois", .02)
+    n = 8
+    for i in range(n):   # toile rayée
+        x0 = -1.25 + 2.5 * i / n; w = 2.5 / n / 2
+        a.box((x0 + w, 2.26, .02), (w, .018, .86), c1 if i % 2 else c2, .008, R=rot(14, 0, 0))
+        a.box((x0 + w, 1.93, .87), (w, .09, .014), c1 if i % 2 else c2, .008)
+    for k, (m, r) in enumerate(fruits):
+        x = -.72 + .72 * k
+        a.box((x, .98, .25), (.31, .05, .36), "Bois3", .015)
+        for i in range(3):
+            for j in range(3):
+                a.add(bille((x - .19 + .19 * i, 1.04 + r * .5, .05 + .2 * j), r, 6, 4), m)
+        a.add(bille((x, 1.04 + r * 1.7, .2), r, 6, 4), m)
+
+
+for nom_, c1_, c2_, f_, d_ in (("Etal_Fruits", "Toile1", "Creme", (("Champi", .085), ("Orange", .09), ("Jaune", .08)), "fruits"), ("Etal_Legumes", "Toile2", "Creme", (("Herbe2", .1), ("Violet", .085), ("Orange", .07)), "légumes"),
+                                ("Etal_Potions", "Toile3", "Violet", (("Cristal", .075), ("CristalRose", .075), ("LenE", .075)), "potions")):
+    asset(nom_, "Marché", f"Étal de {d_} avec auvent rayé, 2,5 m")(lambda a, c1=c1_, c2=c2_, f=f_: etal(a, c1, c2, f))
+
+
+@asset("Maison_Facade", "Marché", "Façade à colombages 4 x 3,2 m, porte et fenêtre")
+def _(a):
+    a.box((0, 1.6, 0), (1.98, 1.6, .18), "Creme", .02); a.box((0, .25, 0), (2.0, .25, .23), "Pierre2", .04)
+    for x in (-1.92, -.35, .62, 1.92):
+        a.box((x, 1.75, 0), (.075, 1.45, .215), "Bois3", .02)
+    for y in (.56, 2.42, 3.13):
+        a.box((0, y, 0), (2.0, .07, .22), "Bois3", .02)
+    for x, s in ((-1.13, 1), (1.27, -1)):
+        a.box((x, 2.78, 0), (.62, .05, .2), "Bois3", .012, R=rot(0, 0, s * 24))
+    for s in (-1, 1):
+        a.box((.135, 1.15, s * .17), (.4, 1.12, .05), "Bois2", .02)
+        for x in (-.12, .135, .39):
+            a.box((x, 1.15, s * .225), (.012, 1.08, .008), "Bois3", .003)
+        a.add(bille((.42, 1.1, s * .25), .035, 6, 4), "Or")
+        for x in (-1.13, 1.27):
+            a.box((x, 1.5, s * .185), (.42, .48, .03), "Bois2", .015); a.box((x, 1.5, s * .205), (.34, .40, .02), "Lumiere", .008)
+            a.box((x, 1.5, s * .225), (.022, .4, .012), "Bois2", .004); a.box((x, 1.5, s * .225), (.34, .022, .012), "Bois2", .004)
+            a.box((x, .98, s * .3), (.44, .08, .1), "Tuile", .02)
+            for k in range(5):
+                a.add(bille((x - .32 + .16 * k, 1.1, s * .3), .065, 6, 4), ("Fleur", "Jaune", "Feuille", "Blanc", "Feuille2")[k])
+
+
+@asset("Toit_Tuiles", "Marché", "Toit de tuiles 4 m, on peut marcher dessus (à poser à 3,2 m)")
+def _(a):
+    for k in range(5):
+        a.box((0, .08 + .19 * k, .95 - .235 * k), (2.12, .06, .19), "Tuile" if k % 2 else "Brique", .03, R=rot(20, 0, 0))
+        a.box((0, .08 + .19 * k, -.95 + .235 * k), (2.12, .06, .19), "Tuile" if k % 2 else "Brique", .03, R=rot(-20, 0, 0))
+    a.box((0, .98, 0), (2.14, .07, .14), "Bois3", .03)
+    pts = [(x, y, z) for x in (-1.98, 1.98) for y, z in ((0, -1.0), (0, 1.0), (.8, 0))]
+    a.add(hull(pts), "Creme")
+
+
+@asset("Charrette", "Marché", "Charrette de foin à deux roues")
+def _(a):
+    a.box((0, .72, 0), (.62, .05, 1.0), "Bois", .02)
+    for s in (-1, 1):
+        a.box((s * .62, .95, 0), (.03, .2, 1.0), "Bois2", .015)
+        a.add(anneau(.44, .055, 12, 4, rot(0, 0, 90), (s * .76, .5, .1)), "Bois3")
+        for k in range(4):
+            a.box((s * .76, .5, .1), (.02, .42, .028), "Bois2", .006, R=rot(45 * k, 0, 0))
+        a.add(tube([(s * .7, .5, .1), (s * .84, .5, .1)], [.09, .09], 8, ref=(0, 1, 0)), "Metal")
+        a.box((s * .4, .62, 1.55), (.035, .035, .62), "Bois3", .01, R=rot(9, 0, 0))
+    a.box((0, 1.02, -.08), (.55, .24, .8), "Paille", .12); a.box((.05, 1.3, -.2), (.35, .14, .45), "Jaune", .1)
+
+
+@asset("Sacs", "Marché", "Pile de trois sacs de grain")
+def _(a):
+    for x, z, y, r in ((-.3, 0, .24, 10), (.3, .05, .24, -14), (0, 0, .64, 30)):
+        a.box((x, y, z), (.29, .23, .24), "Papier2", .11, R=rot(0, r, 0))
+        a.box((x, y + .235, z), (.07, .05, .06), "Cuir", .02, R=rot(0, r, 0))
+
+
+@asset("Fanions", "Marché", "Guirlande de fanions, 6 m (à tendre entre deux murs)")
+def _(a):
+    f = lambda x: .35 * (x / 3) ** 2
+    X = np.linspace(-3, 3, 13)
+    a.add(tube([(x, f(x), 0) for x in X], [.014] * 13, 4, ref=(0, 0, 1)), "Bois3")
+    for i in range(12):
+        x = (X[i] + X[i + 1]) / 2
+        a.add(extrude(np.array([(-.17, 0), (.17, 0), (0, -.36)]), -.008, .008, 0, rot(0, 0, 13 * x / 3), (x, f(x), 0)), ("Toile1", "Toile3", "Toile2", "Creme")[i % 4])
+
+
+@asset("Puits", "Marché", "Puits couvert, 2,6 m de haut")
+def _(a):
+    for r in range(3):
+        for k in range(9):
+            t = 2 * np.pi * (k + .5 * (r % 2)) / 9
+            a.box((.72 * np.cos(t), .16 + .29 * r, .72 * np.sin(t)), (.13, .135, .235), ("Pierre", "Pierre2")[(k + r) % 2], .035, R=rot(0, -np.degrees(t), 0))
+    cyl((0, .05, 0), .6, .5, 10, "Eau", a.parts)
+    for s in (-1, 1):
+        a.box((s * .8, 1.45, 0), (.065, .75, .065), "Bois3", .015)
+        a.box((0, 2.3, s * .33), (1.05, .035, .46), "Tuile", .02, R=rot(s * 34, 0, 0))
+    a.add(tube([(-.8, 1.75, 0), (.8, 1.75, 0)], [.05, .05], 6, ref=(0, 1, 0)), "Bois2")
+    a.box((0, 1.42, 0), (.01, .32, .01), "Papier2", .003); a.add(tube([(0, .92, 0), (0, 1.12, 0)], [.11, .14], 8), "Bois")
+
+
+@asset("Enseigne", "Marché", "Enseigne suspendue en forme de boomerang")
+def _(a):
+    a.box((0, 0, .0), (.05, .28, .04), "Bois3", .012); a.box((0, .2, .42), (.03, .03, .42), "Metal", .008)
+    for z in (.25, .65):
+        a.box((0, .1, z), (.008, .09, .008), "Metal", .002)
+    a.box((0, -.2, .45), (.035, .24, .34), "Bois", .025)
+    v = np.array([(-.24, -.1), (0, .12), (.24, -.1), (.2, -.16), (0, .02), (-.2, -.16)])
+    for s in (90, -90):
+        a.add(extrude(v, .03, .05, .05, rot(0, s, 0), (0, -.2, .45)), "Jaune")
+
+
+# ═════════════════════════════════════════════ COLLISIONS (boîtes : centre, taille, inclinaison X ; sol = on peut sauter dessus)
+def B_(c, t, sol=False, rx=0):
+    return {"c": [round(float(x), 3) for x in c], "t": [round(float(x), 3) for x in t], "rx": rx, "sol": sol}
+
+
+SANS = {"Fleurs", }
+SANS_NOMS = {"Rochers_Petits", "Lanterne", "Panneau", "Drapeau", "Buisson", "Fanions", "Enseigne", "Pot_Fleurs", "Herbes_Hautes", "Tremplin", "Banc"}
+PENTE = float(np.degrees(np.arctan2(1, 2)))
+SPECIAL = {
+    "Escalier": [B_((0, .5 - .2, 0), (2, .4, 2.24), True, -PENTE)], "Rampe": [B_((0, .5 - .2, 0), (2, .4, 2.24), True, -PENTE)],
+    "Pont": [B_((0, -.06, 0), (2, .12, 4), True), B_((-.95, .5, 0), (.12, 1, 4)), B_((.95, .5, 0), (.12, 1, 4))],
+    "Mur_Porte": [B_((-.8, 1.5, 0), (.4, 3, .4)), B_((.8, 1.5, 0), (.4, 3, .4)), B_((0, 2.6, 0), (1.2, .8, .4))],
+    "Mur_Fenetre": [B_((0, .5, 0), (2, 1, .4)), B_((-.75, 1.5, 0), (.5, 1, .4)), B_((.75, 1.5, 0), (.5, 1, .4)), B_((0, 2.5, 0), (2, 1, .4))],
+    "Arbre_Rond": [B_((0, 1, 0), (.45, 2, .45))], "Arbre_Sapin": [B_((0, 1.6, 0), (.9, 3.2, .9))], "Sapin_Neige": [B_((0, 1.6, 0), (.9, 3.2, .9))], "Cerisier": [B_((0, 1.1, 0), (.45, 2.2, .45))],
+    "Champignon": [B_((0, .55, 0), (.4, 1.1, .4))], "Cristal": [B_((0, .5, 0), (.6, 1, .5))], "Cristaux_Glace": [B_((0, .9, 0), (1.3, 1.8, 1.1))],
+    "Arche_Fleurie": [B_((-1.15, 1.2, 0), (.2, 2.4, .56)), B_((1.15, 1.2, 0), (.2, 2.4, .56))],
+    "Fontaine": [B_((0, .35, 0), (2.7, .7, 2.7), True), B_((0, 1.1, 0), (.8, 1.0, .8))],
+    "Pilier_Temple": [B_((0, 2, 0), (.8, 4, .8))], "Statue_Boomerang": [B_((0, .2, 0), (2, .4, 2), True), B_((0, .7, 0), (1.5, 1, 1.5), True), B_((0, 2.2, 0), (1.9, 1.3, .3))],
+    "Brasero": [B_((0, .5, 0), (.6, 1, .6))], "Plateforme_Bois": [B_((0, .5, 0), (2, 1, 2), True)],
+    "Toit_Tuiles": [B_((0, .42, .5), (4.2, .12, 1.4), True, 41), B_((0, .42, -.5), (4.2, .12, 1.4), True, -41)],
+    "Charrette": [B_((0, .8, 0), (1.4, .8, 2.0), True)], "Puits": [B_((0, .45, 0), (1.6, .9, 1.6), True), B_((-.8, 1.4, 0), (.14, 1, .14)), B_((.8, 1.4, 0), (.14, 1, .14))],
+}
+for n_ in ("Etal_Fruits", "Etal_Legumes", "Etal_Potions"):
+    SPECIAL[n_] = [B_((0, .48, .25), (2.1, .96, .95), True), B_((0, 2.24, .02), (2.5, .08, 1.7), True, 14)]
+
+
+def collisions(a, lo, hi):
+    if a.nom in SPECIAL:
+        return SPECIAL[a.nom]
+    if a.cat in SANS or a.nom in SANS_NOMS or a.nom.startswith(("Sol_", "Grand_Sol")):
+        return []
+    sol = a.nom.startswith(("Plateforme", "Caisse", "Tonneau", "Rocher", "Tas_Foin", "Sacs"))
+    return [B_((lo + hi) / 2, hi - lo, sol)]
+
+
 # ═════════════════════════════════════════════ export
 def export(a, path):
-    g = GLB()
-    by = {}
-    for tris, mat in a.parts:
-        by.setdefault(mat, []).append(tris)
-    prims = []
-    for mat, L in by.items():
-        prims.append(flat_prim(g, np.concatenate(L), mat))
-    m = g.mesh(a.nom, prims)
-    g.g["scenes"][0]["nodes"] = [g.node(name=a.nom, mesh=m)]
-    g.save(path)
-    allp = np.concatenate([t.reshape(-1, 3) for t, _ in a.parts])
-    return sum(len(p["pos"]) for p in prims) // 3, allp.min(0), allp.max(0)
+    g = Glb(PALETTE)
+    g.ecrire(path, [g.noeud(a.nom, mesh=g.maillage(a.nom, a.parts))])
+    p = np.concatenate([t.reshape(-1, 3) for t, _ in a.parts])
+    return g.tris, p.min(0), p.max(0)
 
 
 if __name__ == "__main__":
-    import build
-    build.COL.update(PAL)
-    os.makedirs("kit", exist_ok=True)
+    os.makedirs("v5/Kit", exist_ok=True)
     meta = []
     for a in KIT:
-        n, lo, hi = export(a, f"kit/{a.nom}.glb")
-        meta.append({"nom": a.nom, "cat": a.cat, "desc": a.desc, "tris": n,
-                     "taille": [round(float(v), 2) for v in (hi - lo)]})
-        print(f"{a.cat:12s} {a.nom:18s} {n:5d} tris  {np.round(hi - lo, 2)}")
-    json.dump(meta, open("kit/kit.json", "w"), ensure_ascii=False, indent=1)
-    print(len(KIT), "assets")
+        n, lo, hi = export(a, f"v5/Kit/{a.nom}.glb")
+        meta.append({"nom": a.nom, "cat": a.cat, "desc": a.desc, "tris": n, "taille": [round(float(v), 2) for v in hi - lo], "col": collisions(a, lo, hi)})
+    json.dump(meta, open("v5/kit.json", "w"), ensure_ascii=False)
+    print(len(KIT), "pièces,", sum(m["tris"] for m in meta) // len(meta), "triangles en moyenne,", sum(os.path.getsize(f"v5/Kit/{m['nom']}.glb") for m in meta) // 1024, "Ko")

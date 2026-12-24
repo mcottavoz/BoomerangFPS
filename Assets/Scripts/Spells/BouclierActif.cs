@@ -30,6 +30,7 @@ namespace BoomerangFPS.Spells
             if (h != null) h.Soigner(999f); // soigne tout
 
             Debug.Log("🛡️ Coup absorbé par le bouclier !");
+            BoomerangFPS.Game.SonsJeu.Jouer("BouclierCasse", transform.position);
             Desactiver();
         }
 

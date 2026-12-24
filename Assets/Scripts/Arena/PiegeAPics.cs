@@ -62,7 +62,9 @@ namespace BoomerangFPS.Arena
                 sortie = Mathf.Clamp01((t - dureeRentres) / 0.08f); // sortie éclair
             }
 
+            bool avant = Sortis;
             Sortis = sortie > 0.5f;
+            if (Sortis && !avant) BoomerangFPS.Game.SonsJeu.Jouer("Pics", transform.position, 0.8f);
 
             if (pointes != null) pointes.localPosition = pointesBas + Vector3.up * (hauteurPics * sortie);
             if (socle != null)

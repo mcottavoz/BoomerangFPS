@@ -5,8 +5,8 @@ namespace BoomerangFPS.UI
 {
     /// <summary>
     /// Aperçu 3D du personnage choisi dans le menu principal : il se tient à droite de l'écran,
-    /// joue son animation de repos (et sa victoire quand on le choisit), avec son boomerang
-    /// qui tournoie à côté de lui. Créé par MenuManager, rien à placer dans la scène.
+    /// joue son animation de repos (et sa danse quand on le choisit) avec sa tenue, et son boomerang
+    /// tournoie à côté de lui. Créé par MenuManager, rien à placer dans la scène.
     /// </summary>
     public class ApercuPersonnageMenu : MonoBehaviour
     {
@@ -16,7 +16,7 @@ namespace BoomerangFPS.UI
 
         private GameObject modele, boomerang;
         private Animation anim;
-        private int index = -1;
+        private int code = -1;
         private float retourRepos;
 
         public static ApercuPersonnageMenu Creer()
@@ -38,36 +38,31 @@ namespace BoomerangFPS.UI
             return apercu;
         }
 
-        public void Afficher(int nouvelIndex)
+        public void Afficher(Look nouveau)
         {
-            nouvelIndex = CataloguePersonnages.Borner(nouvelIndex);
-            if (nouvelIndex == index && modele != null) return;
-            index = nouvelIndex;
+            if (nouveau.Code == code && modele != null) return;
+            bool memePersonnage = code >= 0 && Look.DepuisCode(code).personnage == nouveau.personnage;
+            code = nouveau.Code;
 
             if (modele != null) Destroy(modele);
             if (boomerang != null) Destroy(boomerang);
 
-            GameObject source = CataloguePersonnages.ChargerModele(index);
-            if (source != null)
+            modele = AssembleurPersonnage.Creer(nouveau, transform);
+            if (modele != null)
             {
-                modele = Instantiate(source, transform);
                 modele.transform.localPosition = Vector3.zero;
-                modele.transform.localScale = Vector3.one * (Hauteur / 1.52f);
+                modele.transform.localScale = Vector3.one * (Hauteur / AssembleurPersonnage.HauteurModele);
                 anim = modele.GetComponentInChildren<Animation>();
-                if (anim != null)
+                // Nouveau personnage : il danse un peu. Simple changement de tenue : il reste calme.
+                string clip = memePersonnage ? "Idle" : "Danse";
+                if (anim != null && anim[clip] != null)
                 {
-                    anim.cullingType = AnimationCullingType.AlwaysAnimate;
-                    foreach (AnimationState etat in anim) etat.wrapMode = WrapMode.Loop;
-                    if (anim["Victoire"] != null)
-                    {
-                        anim.Play("Victoire");
-                        retourRepos = Time.unscaledTime + anim["Victoire"].length * 2f;
-                    }
-                    else if (anim["Idle"] != null) anim.Play("Idle");
+                    anim.Play(clip);
+                    retourRepos = memePersonnage ? 0f : Time.unscaledTime + 4f;
                 }
             }
 
-            GameObject sourceB = CataloguePersonnages.ChargerBoomerang(index);
+            GameObject sourceB = CataloguePersonnages.ChargerBoomerang(nouveau.boomerang);
             if (sourceB != null)
             {
                 boomerang = Instantiate(sourceB, transform);

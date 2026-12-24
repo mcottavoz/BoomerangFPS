@@ -247,6 +247,8 @@ namespace BoomerangFPS.Boomerang
         private void JouerAnimationSwing()
         {
             if (animateurVisuel != null) animateurVisuel.JouerSwing();
+            ApparencePersonnage apparence = GetComponent<ApparencePersonnage>();
+            if (apparence != null) apparence.JouerMelee();
         }
 
         private void JouerAnimationLancer()
@@ -348,7 +350,7 @@ namespace BoomerangFPS.Boomerang
 
             // Apparence : le boomerang du personnage qui lance (les clients refont la même chose dans OnStartClient)
             JoueurReseau joueur = GetComponent<JoueurReseau>();
-            if (joueur != null) ApparenceBoomerang.Appliquer(go, joueur.PersonnageIndex);
+            if (joueur != null) ApparenceBoomerang.Appliquer(go, joueur.Look.boomerang);
 
             // Les SyncVars du boomerang sont remplies : on peut l'envoyer aux clients
             Reseau.Publier(go);

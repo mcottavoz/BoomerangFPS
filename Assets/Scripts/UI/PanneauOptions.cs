@@ -14,12 +14,14 @@ namespace BoomerangFPS.UI
     {
         public static RectTransform Construire(Transform parent, UnityAction retour)
         {
-            RectTransform p = ConstructeurUI.Panneau(parent, "PanneauOptions", new Vector2(660, 600));
+            RectTransform p = ConstructeurUI.Panneau(parent, "PanneauOptions", new Vector2(660, 652));
             ConstructeurUI.Texte(p, "OPTIONS", 38, FontStyle.Bold, TextAnchor.MiddleCenter, 54);
 
             ConstructeurUI.Section(p, "Son et contrôles");
             ConstructeurUI.Curseur(p, "Volume", 0f, 1f, ParametresJeu.Volume,
                                    v => ParametresJeu.Volume = v, v => $"{Mathf.RoundToInt(v * 100)} %");
+            ConstructeurUI.Curseur(p, "Musique", 0f, 1f, ParametresJeu.VolumeMusique,
+                                   v => ParametresJeu.VolumeMusique = v, v => $"{Mathf.RoundToInt(v * 100)} %");
             ConstructeurUI.Curseur(p, "Sensibilité souris", 0.02f, 0.6f, ParametresJeu.Sensibilite,
                                    v => ParametresJeu.Sensibilite = v);
 

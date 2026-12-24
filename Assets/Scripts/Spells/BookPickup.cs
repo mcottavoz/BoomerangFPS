@@ -1,5 +1,6 @@
 using Mirror;
 using UnityEngine;
+using BoomerangFPS.Game;
 using BoomerangFPS.Network;
 
 namespace BoomerangFPS.Spells
@@ -9,7 +10,7 @@ namespace BoomerangFPS.Spells
     /// Donne un spell aléatoire au joueur via la SpellDatabase.
     ///
     /// Réseau : le SERVEUR tire le spell et gère le ramassage. Les clients reçoivent
-    /// le numéro du spell (pour la couleur du livre) et l'état visible/caché par SyncVar.
+    /// le numéro du spell (pour afficher le bon livre) et l'état visible/caché par SyncVar.
     /// Le livre n'est plus désactivé (SetActive ne passe pas par le réseau) : il est caché.
     /// </summary>
     public class BookPickup : NetworkBehaviour
@@ -39,11 +40,16 @@ namespace BoomerangFPS.Spells
         private Vector3 positionInitiale;
         private SpellBase spellContenu;
 
+        // Livre 3D du spell (Resources/Livres). Sans modèle, l'ancien livre coloré reste affiché.
+        private const float EchelleLivre = 1.25f;
+        private GameObject modele, sourceModele;
+        private bool visibiliteConnue, etaitActif;
+
         public SpellDatabase Database => spellDatabase;
 
         private void Start()
         {
-            transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            transform.rotation = Quaternion.identity; // le livre tourne debout, face aux joueurs
             positionInitiale = transform.position + Vector3.up * 0.3f;
             transform.position = positionInitiale;
 
@@ -124,7 +130,9 @@ namespace BoomerangFPS.Spells
         private void AppliquerCouleur()
         {
             SpellBase spell = spellDatabase != null ? spellDatabase.ParIndex(indexSpell) : null;
-            if (spell == null || renderers == null) return;
+            if (spell == null) return;
+            MettreLivre(VisuelsSpells.ChargerLivre(spell));
+            if (renderers == null) return;
 
             // Colore le livre selon le type de spell
             Color couleur = spell.type == TypeSpell.Positif
@@ -138,10 +146,42 @@ namespace BoomerangFPS.Spells
             }
         }
 
+        private void MettreLivre(GameObject source)
+        {
+            if (source == null || source == sourceModele) return;
+            if (modele != null) Destroy(modele);
+            sourceModele = source;
+            modele = AssembleurPersonnage.Poser(source, transform);
+            // La racine est un cube étiré (0,6 × 0,8 × 0,2) : on annule cet étirement
+            Vector3 e = transform.lossyScale;
+            modele.transform.localScale = new Vector3(EchelleLivre / e.x, EchelleLivre / e.y, EchelleLivre / e.z);
+            Animation anim = AssembleurPersonnage.PreparerAnimations(modele);
+            if (anim != null) anim.Play("Flotte");
+            AppliquerVisibilite();
+        }
+
+        /// <summary>Ramassé : une copie du livre s'ouvre sur place, puis disparaît.</summary>
+        private void JouerOuverture()
+        {
+            SonsJeu.Jouer("LivreRamasse", transform.position);
+            if (sourceModele == null) return;
+            GameObject copie = AssembleurPersonnage.Poser(sourceModele, null);
+            copie.transform.SetPositionAndRotation(transform.position, transform.rotation);
+            copie.transform.localScale = Vector3.one * EchelleLivre;
+            Animation anim = AssembleurPersonnage.PreparerAnimations(copie);
+            if (anim != null) anim.Play("Ouvre");
+            Destroy(copie, 1.1f);
+        }
+
         private void AppliquerVisibilite()
         {
+            if (visibiliteConnue && etaitActif && !estActif) JouerOuverture();
+            else if (visibiliteConnue && !etaitActif && estActif) SonsJeu.Jouer("LivreApparait", transform.position, 0.7f);
+            visibiliteConnue = true;
+            etaitActif = estActif;
+
             foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
-                r.enabled = estActif;
+                r.enabled = estActif && (modele == null || r.transform.IsChildOf(modele.transform));
 
             foreach (Collider c in GetComponentsInChildren<Collider>(true))
                 c.enabled = estActif;

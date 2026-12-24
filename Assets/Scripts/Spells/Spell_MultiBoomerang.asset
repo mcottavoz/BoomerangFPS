@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellMultiBoomerang
   nomSpell: Multi-Boomerang
   description: "Lance 3 boomerangs en \xE9ventail"
-  icone: {fileID: 0}
+  icone: {fileID: 21300000, guid: 9f64c1c2b0eb1122647eba22e5616580, type: 3}
   type: 0
   couleur: {r: 0, g: 1, b: 1, a: 1}
   cooldown: 10

@@ -3,7 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
+using BoomerangFPS.Game;
 using BoomerangFPS.Network;
+using BoomerangFPS.Spells;
 
 namespace BoomerangFPS.Boomerang
 {
@@ -48,9 +50,6 @@ namespace BoomerangFPS.Boomerang
         [SerializeField] private float porteeSecondaire = 0.8f;
 
         // ─── Modes visuels, synchronisés pour colorer la traînée chez les clients ───
-        [Flags]
-        private enum ModesVisuels : byte { Aucun = 0, Feu = 1, Glace = 2, Chaos = 4 }
-
         [SyncVar(hook = nameof(OnModesChange))] private byte modesVisuels;
         [SyncVar] private int indexVisuelFeu = -1;   // index dans le catalogue d'effets (flammes attachées)
         [SyncVar] private bool enVol;
@@ -68,6 +67,7 @@ namespace BoomerangFPS.Boomerang
         // ─── État (serveur) ───
         private Rigidbody rb;
         private TrailRenderer trail;
+        private AudioSource sonVol;
         private Transform proprietaire;
         private Vector3 directionVol;
         private Vector3 positionLancement;
@@ -335,6 +335,7 @@ namespace BoomerangFPS.Boomerang
             {
                 Exploser(collision.contacts[0].point);
                 estExplosif = false;
+                MajModesVisuels(); // la mèche a brûlé : on la retire du modèle
             }
 
             // ─── DÉGÂTS ───
@@ -388,7 +389,7 @@ namespace BoomerangFPS.Boomerang
 
         private void Exploser(Vector3 centre)
         {
-            EffetsReseau.Jouer(explosifPrefab, centre, Quaternion.identity);
+            EffetsReseau.Jouer(explosifPrefab, centre, Quaternion.identity); // le bruit suit l'effet (EffetsReseau)
 
             // Une cible a souvent plusieurs colliders (corps, tête...) : on ne la touche qu'une fois.
             var dejaTouchees = new HashSet<IDamageable>();
@@ -457,10 +458,13 @@ namespace BoomerangFPS.Boomerang
 
         private void MajModesVisuels()
         {
-            ModesVisuels m = ModesVisuels.Aucun;
-            if (estEnFlammes) m |= ModesVisuels.Feu;
-            if (estGele) m |= ModesVisuels.Glace;
-            if (estChaotique) m |= ModesVisuels.Chaos;
+            SortsVisuels m = SortsVisuels.Aucun;
+            if (estEnFlammes) m |= SortsVisuels.Feu;
+            if (estGele) m |= SortsVisuels.Glace;
+            if (estChaotique) m |= SortsVisuels.Chaos;
+            if (estExplosif) m |= SortsVisuels.Explosif;
+            if (estMulti) m |= SortsVisuels.Multi;
+            if (estSecondaire) m |= SortsVisuels.Secondaire;
             modesVisuels = (byte)m;
             AppliquerVisuels();
         }
@@ -472,7 +476,16 @@ namespace BoomerangFPS.Boomerang
             if (trail != null)
             {
                 trail.emitting = enVol;
-                AppliquerCouleurTrail((ModesVisuels)modesVisuels);
+                AppliquerCouleurTrail((SortsVisuels)modesVisuels);
+            }
+
+            var sorts = (SortsVisuels)modesVisuels;
+            ApparenceBoomerang.AppliquerSorts(gameObject, sorts);
+            if (enVol && sonVol == null)
+            {
+                sonVol = SonsJeu.Attacher(gameObject, "Vol", 0.5f);
+                if ((sorts & SortsVisuels.Feu) != 0) SonsJeu.Attacher(gameObject, "Feu", 0.5f);
+                if ((sorts & SortsVisuels.Secondaire) != 0) SonsJeu.Jouer("Division", transform.position);
             }
 
             // Flammes attachées (catalogue d'effets)
@@ -484,14 +497,14 @@ namespace BoomerangFPS.Boomerang
             }
         }
 
-        private void AppliquerCouleurTrail(ModesVisuels modes)
+        private void AppliquerCouleurTrail(SortsVisuels modes)
         {
             Gradient g = new Gradient();
             Color couleur = Color.white;
 
-            if ((modes & ModesVisuels.Feu) != 0) couleur = new Color(1f, 0.4f, 0f);          // orange
-            else if ((modes & ModesVisuels.Glace) != 0) couleur = new Color(0.4f, 0.8f, 1f); // bleu glace
-            else if ((modes & ModesVisuels.Chaos) != 0) couleur = new Color(1f, 0f, 1f);     // magenta
+            if ((modes & SortsVisuels.Feu) != 0) couleur = new Color(1f, 0.4f, 0f);          // orange
+            else if ((modes & SortsVisuels.Glace) != 0) couleur = new Color(0.4f, 0.8f, 1f); // bleu glace
+            else if ((modes & SortsVisuels.Chaos) != 0) couleur = new Color(1f, 0f, 1f);     // magenta
 
             g.SetKeys(
                 new GradientColorKey[] { new GradientColorKey(couleur, 0f), new GradientColorKey(couleur, 1f) },

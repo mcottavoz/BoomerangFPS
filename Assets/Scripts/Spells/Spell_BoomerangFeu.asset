@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellBoomerangFeu
   nomSpell: "Boomerang Enflamm\xE9"
   description: "Le boomerang br\xFBle les ennemis"
-  icone: {fileID: 0}
+  icone: {fileID: 21300000, guid: 195125bf5e6ae785437388d6989a8d82, type: 3}
   type: 0
   couleur: {r: 1, g: 0.4, b: 0, a: 1}
   cooldown: 8

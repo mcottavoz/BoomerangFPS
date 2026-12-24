@@ -13,29 +13,52 @@ prefab Player ne change pas). Seuls les oreilles, queues, museaux, accessoires e
 | 4 | Biscotte (hamster) | Spirale |
 | 5 | **Nova (axolotl), par défaut** | Étoile |
 
-## Où sont les fichiers
-- `Assets/Resources/Personnages/*.glb` : modèles rigués (25 os, noms Humanoid + queue, oreilles, `BoomerangSocket`).
-- `Assets/Resources/Boomerangs/*.glb` : boomerangs seuls, centrés, à plat dans le plan XZ.
-- `Outils/GenerateurPersonnages/` : scripts Python qui régénèrent tous les .glb (`python3 build2.py`, numpy + scipy).
+Chacun a **2 variantes de couleur**, et 10 tenues vont à tout le monde. Le boomerang se choisit librement.
+Tout cela est purement visuel.
+
+| Personnage | Variante 1 | Variante 2 |
+|---|---|---|
+| Mochi | Chocolat | Minuit |
+| Capitaine Moustache | Corsaire | Caramel |
+| Pixel | Arctique | Néon |
+| Nougat | Sakura | Fumé |
+| Biscotte | Vanille | Cacao |
+| Nova | Corail | Abysse |
+
+Tenues : casquette, couronne, haut-de-forme, chapeau de paille, lunettes de soleil, bandeau ninja, casque viking, bonnet, casque audio, cape.
+
+## Où sont les fichiers (`Assets/Resources`)
+- `Personnages/*.glb` : 25 os, 7 expressions, 14 animations (Idle, Course, Saut, Chute, Lancer, Rattrape, Melee, Parade, Esquive, Touche, Etourdi, Mort, Victoire, Danse).
+- `Boomerangs/*.glb` : centrés, avec un repère `Prise` (la façon de le tenir). `*_Sorts.glb` : accessoires Feu, Glace, Explosif, Multi, Chaos.
+- `BrasFPS/*.glb` : le bras vu à la première personne (8 animations).
+- `Tenues/*.glb` : à poser sur l'os `Head` (`Chest` pour la cape).
+- `Palettes/{Perso}_{1,2}.png` : une variante = une autre texture-palette de 128 × 128 pixels.
 
 ## Comment c'est branché
-- `CataloguePersonnages` : la liste ci-dessus. L'index circule sur le réseau.
-- `ParametresJeu.Personnage` : choix sauvegardé (PlayerPrefs), Nova par défaut.
-- Menu → Jouer → **Ton personnage** : 6 boutons + aperçu 3D animé à droite de l'écran (`ApercuPersonnageMenu`).
-- `JoueurReseau` : SyncVar `personnageIndex`, envoyée avec le pseudo et la couleur (`CmdDefinirProfil`).
-- `ApparencePersonnage` (ajouté automatiquement au Player) : instancie le modèle à la taille de la capsule,
-  masque les cubes, joue les animations Idle / Course / Saut / Lancer / Touche / Mort / Victoire.
-  - Joueur local : modèle sur le calque `InvisibleAuJoueur`, on garde le bras droit en cubes (teinté) et le boomerang en main.
-  - Joueurs distants : on voit le modèle animé, avec son boomerang en main qui disparaît quand il est lancé.
-- `ApparenceBoomerang` : remplace le visuel du projectile (et du boomerang en main) par celui du lanceur,
-  à la même taille. Physique, colliders et traînée inchangés.
+- `CataloguePersonnages` : toutes les listes. Les numéros circulent sur le réseau : ajouter à la fin, ne pas réordonner.
+- `Look` : personnage + boomerang + variante + tenue, rangés dans **un seul entier** (SyncVar `codeLook` de `JoueurReseau`). Le serveur corrige les valeurs impossibles.
+- `ParametresJeu.Look` : choix sauvegardé. Menu → Jouer → **Ton personnage** : 6 boutons, puis Couleurs / Tenue / Boomerang (un clic = le suivant).
+- `AssembleurPersonnage` : fabrique un personnage à partir d'un `Look` (jeu, menu et vue à la première personne).
+- `ApparencePersonnage` (ajouté tout seul au Player) : remplace les cubes, choisit l'animation d'après la vitesse, la vie, le gel et le boomerang en vol, et joue les bruits du joueur. Aucun message réseau en plus, sauf « étourdi ».
+- `BrasPremierePersonne` (ajouté tout seul à la caméra du joueur local) : le bras. `Charge` suit la jauge de charge.
+- `ApparenceBoomerang` + `VisuelsSpells` : modèle du projectile et accessoires des spells, en vol et en main.
 
-## Prérequis Unity
-1. Le package **glTFast** (`com.unity.cloud.gltfast`, ajouté au manifest) importe les .glb.
-2. Sur chaque .glb de `Resources/Personnages` : Inspector → **Animation Method = Legacy** → Apply
-   (si ce n'est pas déjà le réglage par défaut). Sans ça, un avertissement s'affiche et le perso reste figé.
+Les animations **Parade** et **Esquive** existent mais ne sont pas utilisées : ces mécaniques ne sont pas codées.
 
-## Ajouter un personnage
-1. Ajouter une fonction dans `build2.py` (copier une existante), l'ajouter à `DUOS`, relancer le script.
-2. Copier les deux .glb dans `Resources/Personnages` et `Resources/Boomerangs`.
-3. Ajouter une ligne dans `CataloguePersonnages.Tous`.
+## Import dans Unity
+Le package **glTFast** (`com.unity.cloud.gltfast`, dans le manifest) importe les .glb. Les `.meta` sont fournis avec
+*Animation Method = Legacy* : il n'y a rien à régler. Si un personnage reste figé, vérifier ce réglage dans l'Inspector du .glb.
+
+## Refaire ou ajouter des modèles
+Dans `Outils/GenerateurPersonnages` (Python : numpy, scipy, pillow ; ffmpeg pour les sons), lancer les scripts voulus, puis `integrer.py` :
+
+| Script | Produit |
+|---|---|
+| `persos.py` | personnages et palettes |
+| `boomerangs.py` | boomerangs et accessoires de sorts |
+| `extras.py` | bras à la première personne et tenues |
+| `livres.py` | livres de sorts et emblèmes |
+| `kit.py`, puis `arenes.py` | décor, puis plans d'arènes |
+| `sons.py` | sons et musiques |
+
+Les icônes de spells (`Assets/Art/IconesSorts`) sont des rendus des emblèmes : elles ne sont pas refaites par ces scripts.

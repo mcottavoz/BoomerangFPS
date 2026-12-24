@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellBouclier
   nomSpell: Bouclier
   description: Absorbe le prochain coup
-  icone: {fileID: 0}
+  icone: {fileID: 21300000, guid: 35f671db90ce4f8f7261fc72bece54db, type: 3}
   type: 0
   couleur: {r: 0, g: 0.6, b: 1, a: 1}
   cooldown: 15

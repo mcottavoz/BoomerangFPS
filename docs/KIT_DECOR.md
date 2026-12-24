@@ -1,6 +1,6 @@
 # Kit de décor modulaire
 
-53 pièces low-poly (même style que les personnages) pour construire des arènes.
+81 pièces low-poly (même style que les personnages) pour construire des arènes.
 Fichiers : `Assets/Art/KitDecor/<Catégorie>/*.glb` (importés par glTFast). Générateur : `Outils/GenerateurPersonnages/kit.py`.
 
 ## Conventions
@@ -17,10 +17,19 @@ Fichiers : `Assets/Art/KitDecor/<Catégorie>/*.glb` (importés par glTFast). Gé
 3. Pour les pièges : poser `Sol_Lave` sur une `ZoneMortelle`, `Tremplin` sur le `Kit_Tremplin` existant.
 4. Le NavMesh des ennemis se recuit après avoir changé une arène.
 
-Une scène de démo assemblée (14 × 14 m) est visible dans la visionneuse « Kit de décor BoomerangFPS ».
+## Une seule matière
+Toutes les pièces partagent la même palette. Les arènes générées leur donnent le même matériau
+(`Assets/Data/Materiaux/Kit_Decor.mat`) : Unity peut les regrouper (static batching).
+
+## Les 3 arènes décorées
+`Assets/Data/Plans/{Jardin,Temple,Marche}.json` décrit chaque arène : pièces, boîtes de collision, apparitions, livres, pièges.
+`PlansDecor` les lit et `Phase4Arenes` en fait des scènes, comme La Fosse, Le Volcan et Le Moulin.
+- Les plans sont dans le repère glTF. glTFast inverse l'axe X à l'import, `PlansDecor` fait donc pareil en les lisant.
+- Le décor n'a pas de collider : ce sont les boîtes du plan qui bloquent (calque sol pour ce sur quoi on marche).
+- `arenes.py` vérifie que chaque apparition, livre et tremplin est libre et que toute l'arène est accessible.
 
 ## Liste
-| Catégorie | Pièce | Description | Taille (m) |
+| Dossier | Pièce | Description | Taille (m) |
 |---|---|---|---|
 | Sols | `Sol_Herbe` | Herbe sur terre : touffes, trèfles, petites fleurs et cailloux | 2.0 × 0.39 × 2.01 |
 | Sols | `Sol_Herbe_Fleurie` | Prairie fleurie : herbe dense, marguerites, coquelicots, tulipes | 2.0 × 0.62 × 2.0 |
@@ -75,3 +84,31 @@ Une scène de démo assemblée (14 × 14 m) est visible dans la visionneuse « K
 | Fleurs | `Parterre_Fleurs` | Parterre 2 x 1 m bordé de pierres, plein de fleurs | 2.04 × 0.43 × 1.04 |
 | Fleurs | `Nenuphars` | Trois nénuphars dont deux fleuris (à poser sur Sol_Eau) | 0.68 × 0.05 × 0.56 |
 | Fleurs | `Bordure_Fleurie` | Bande de fleurs 2 m pour longer un mur ou un chemin | 2.0 × 0.3 × 0.3 |
+| Sols | `Grand_Sol_Herbe` | Grande dalle d'herbe 4 x 4 m, légère | 4.0 × 0.39 × 4.0 |
+| Sols | `Grand_Sol_Neige` | Grande dalle de neige 4 x 4 m, légère | 4.0 × 0.28 × 4.0 |
+| Sols | `Grand_Sol_Paves` | Grande dalle de pavés 4 x 4 m, légère | 4.0 × 0.29 × 4.0 |
+| Sols | `Grand_Sol_Glace` | Lac gelé 4 x 4 m | 4.0 × 0.25 × 4.0 |
+| Jardin | `Haie` | Haie taillée 2 m, 1,2 m de haut, avec fleurs | 2.0 × 1.2 × 0.66 |
+| Jardin | `Arche_Fleurie` | Arche de bois couverte de roses, passage de 2 m | 2.58 × 3.24 × 0.73 |
+| Jardin | `Fontaine` | Fontaine ronde à deux vasques, 3 m de large | 2.98 × 2.16 × 3.0 |
+| Jardin | `Cerisier` | Cerisier en fleurs, ~4,5 m, pétales au sol | 3.25 × 4.16 × 2.85 |
+| Jardin | `Banc` | Banc de jardin, 1,8 m | 1.8 × 0.94 × 0.51 |
+| Temple | `Sol_Neige` | Neige avec congères et traces | 2.0 × 0.28 × 2.0 |
+| Temple | `Sol_Temple` | Dalle du temple gravée d'un boomerang, givrée | 2.0 × 0.27 × 2.0 |
+| Temple | `Mur_Temple` | Mur du temple 2 x 3 m, corniche et stalactites | 2.0 × 3.25 × 0.56 |
+| Temple | `Mur_Glace` | Blocs de glace translucides 2 x 2 m | 1.98 × 2.07 × 0.53 |
+| Temple | `Pilier_Temple` | Colonne du temple 4 m prise dans la glace | 1.22 × 4.0 × 1.22 |
+| Temple | `Statue_Boomerang` | Statue : grand boomerang d'or sur un socle givré, 3,2 m | 2.2 × 2.85 × 2.0 |
+| Temple | `Sapin_Neige` | Sapin enneigé, ~4,5 m | 2.2 × 4.62 × 1.91 |
+| Temple | `Cristaux_Glace` | Grand amas de cristaux de glace, 2,2 m (couverture) | 2.23 × 2.17 × 1.82 |
+| Temple | `Brasero` | Brasero à flamme bleue, 1,4 m | 0.8 × 1.52 × 0.8 |
+| Marche | `Etal_Fruits` | Étal de fruits avec auvent rayé, 2,5 m | 2.5 × 2.48 × 1.7 |
+| Marche | `Etal_Legumes` | Étal de légumes avec auvent rayé, 2,5 m | 2.5 × 2.48 × 1.7 |
+| Marche | `Etal_Potions` | Étal de potions avec auvent rayé, 2,5 m | 2.5 × 2.48 × 1.7 |
+| Marche | `Maison_Facade` | Façade à colombages 4 x 3,2 m, porte et fenêtre | 4.0 × 3.2 × 0.8 |
+| Marche | `Toit_Tuiles` | Toit de tuiles 4 m, on peut marcher dessus (à poser à 3,2 m) | 4.28 × 1.08 × 2.28 |
+| Marche | `Charrette` | Charrette de foin à deux roues | 1.68 × 1.44 × 3.17 |
+| Marche | `Sacs` | Pile de trois sacs de grain | 1.22 × 0.92 × 0.62 |
+| Marche | `Fanions` | Guirlande de fanions, 6 m (à tendre entre deux murs) | 6.01 × 0.72 × 0.03 |
+| Marche | `Puits` | Puits couvert, 2,6 m de haut | 2.1 × 2.55 × 1.74 |
+| Marche | `Enseigne` | Enseigne suspendue en forme de boomerang | 0.1 × 0.72 × 0.88 |

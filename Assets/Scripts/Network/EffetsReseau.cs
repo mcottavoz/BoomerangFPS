@@ -58,7 +58,15 @@ namespace BoomerangFPS.Network
             if (NetworkServer.active && dejaSignales.Add(prefab))
                 Debug.LogWarning($"[EffetsReseau] '{prefab.name}' n'est pas dans 'Prefabs Effets' du NetworkManager : seul le serveur le verra.");
 
+            Creer(prefab, position, rotation);
+        }
+
+        /// <summary>Crée l'effet sur ce PC, avec son bruit.</summary>
+        private static void Creer(GameObject prefab, Vector3 position, Quaternion rotation)
+        {
             Object.Instantiate(prefab, position, rotation);
+            if (prefab.name.Contains("Explosion")) Game.SonsJeu.Jouer("Explosion", position);
+            else if (prefab.name.Contains("Rebond")) Game.SonsJeu.Jouer("Rebond", position, 0.8f);
         }
 
         /// <summary>Réception côté client.</summary>
@@ -66,7 +74,7 @@ namespace BoomerangFPS.Network
         {
             GameObject prefab = ParIndex(message.index);
             if (prefab != null)
-                Object.Instantiate(prefab, message.position, message.rotation);
+                Creer(prefab, message.position, message.rotation);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
