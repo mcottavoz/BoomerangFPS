@@ -115,6 +115,7 @@ namespace BoomerangFPS.UI
         {
             if (panneauReglages != null) panneauReglages.gameObject.SetActive(false);
             if (panneauJouer != null) panneauJouer.gameObject.SetActive(true);
+            MajAmis();
         }
 
         public void AfficherOptions()
@@ -249,7 +250,7 @@ namespace BoomerangFPS.UI
 
         private void ConstruirePanneauJouer()
         {
-            panneauJouer = ConstructeurUI.Panneau(racine, "PanneauJouer", new Vector2(660, 912));
+            panneauJouer = ConstructeurUI.Panneau(racine, "PanneauJouer", new Vector2(660, 962));
             Decaler(panneauJouer);
             ConstructeurUI.Texte(panneauJouer, "JOUER", 38, FontStyle.Bold, TextAnchor.MiddleCenter, 54);
 
@@ -302,10 +303,13 @@ namespace BoomerangFPS.UI
 
             // ─── Multijoueur ───
             ConstructeurUI.Section(panneauJouer, "Multijoueur (jusqu'à 6)");
-            ConstructeurUI.Bouton(panneauJouer, "Héberger une partie", Heberger);
+            RectTransform ligneHeberger = ConstructeurUI.Ligne(panneauJouer, 52);
+            ConstructeurUI.Bouton(ligneHeberger, "Héberger (Steam)", HebergerSteam);
+            ConstructeurUI.Bouton(ligneHeberger, "Héberger (adresse IP)", Heberger, principal: false);
             RectTransform ligneRejoindre = ConstructeurUI.Ligne(panneauJouer, 50);
             champAdresse = ConstructeurUI.Champ(ligneRejoindre, ParametresJeu.DerniereAdresse, "Adresse IP de l'hôte");
             ConstructeurUI.Bouton(ligneRejoindre, "Rejoindre", Rejoindre, principal: false);
+            ConstruireAmisSteam();
 
             texteStatut = ConstructeurUI.Texte(panneauJouer, "", 20, FontStyle.Italic, TextAnchor.MiddleCenter, 34);
             ConstructeurUI.Bouton(panneauJouer, "Retour", CacherOptions, principal: false, hauteur: 46);
@@ -403,6 +407,60 @@ namespace BoomerangFPS.UI
             Statut("Création de la partie…", ThemeUI.TexteDoux);
             NetworkManagerBoomerang.Instance.Heberger();
         }
+
+        // ─── Steam ───
+
+        private List<SteamBoomerang.Ami> amis = new List<SteamBoomerang.Ami>();
+        private Dropdown listeAmis;
+
+        private void ConstruireAmisSteam()
+        {
+            if (!SteamBoomerang.Pret) return; // Steam n'est pas ouvert : la ligne n'apparaît pas
+            RectTransform ligne = ConstructeurUI.Ligne(panneauJouer, 50);
+            listeAmis = ConstructeurUI.Liste(ligne, null, new List<string> { "" }, 0, _ => { });
+            listeAmis.gameObject.AddComponent<LayoutElement>().flexibleWidth = 2f;
+            ConstructeurUI.Bouton(ligne, "Rejoindre", RejoindreSteam, principal: false);
+            MajAmis();
+        }
+
+        private void MajAmis()
+        {
+            if (listeAmis == null) return;
+            amis = SteamBoomerang.AmisEnPartie();
+            listeAmis.ClearOptions();
+            listeAmis.AddOptions(amis.Count > 0 ? amis.Select(a => a.nom).ToList() : new List<string> { "Aucun ami Steam en partie" });
+        }
+
+        private bool SteamDisponible()
+        {
+            if (SteamBoomerang.Pret) return true;
+            Statut("Steam n'est pas ouvert. Lance Steam, puis relance le jeu.", ThemeUI.Erreur);
+            return false;
+        }
+
+        private void HebergerSteam()
+        {
+            if (!SteamDisponible() || !PreparerLancement()) return;
+            Statut("Création de la partie sur Steam…", ThemeUI.TexteDoux);
+            SteamBoomerang.Heberger();
+        }
+
+        private void RejoindreSteam()
+        {
+            if (!SteamDisponible() || !PreparerLancement()) return;
+            if (listeAmis.value >= amis.Count) { MajAmis(); Statut("Aucun ami Steam en partie pour l'instant.", ThemeUI.TexteDoux); return; }
+            Statut($"Connexion à {amis[listeAmis.value].nom}…", ThemeUI.TexteDoux);
+            SteamBoomerang.Rejoindre(amis[listeAmis.value].lobby);
+        }
+
+        private void SurEchecSteam(string message)
+        {
+            Jouer();
+            Statut(message, ThemeUI.Erreur);
+        }
+
+        private void OnEnable() => SteamBoomerang.SurEchec += SurEchecSteam;
+        private void OnDisable() => SteamBoomerang.SurEchec -= SurEchecSteam;
 
         private void Rejoindre()
         {

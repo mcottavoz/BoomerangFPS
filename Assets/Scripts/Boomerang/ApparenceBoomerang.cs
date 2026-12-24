@@ -74,6 +74,80 @@ namespace BoomerangFPS.Boomerang
             }
         }
 
+        // ─────────────────────────────────────────────────────────
+        //  RÉSERVE DE MODÈLES
+        // ─────────────────────────────────────────────────────────
+
+        // Un modèle et ses accessoires font une quinzaine d'objets : on les garde pour le prochain lancer
+        // au lieu de les détruire. L'objet réseau, lui, reste créé et détruit par Mirror (il est léger).
+        private static readonly System.Collections.Generic.Dictionary<int, System.Collections.Generic.Stack<GameObject>> reserve =
+            new System.Collections.Generic.Dictionary<int, System.Collections.Generic.Stack<GameObject>>();
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ReinitialiserStatiques() { reserve.Clear(); tailles.Clear(); }
+
+        /// <summary>Un modèle prêt à servir, pris dans la réserve ou créé. Null si le fichier manque.</summary>
+        public static GameObject PrendreModele(int index, Transform parent)
+        {
+            index = CataloguePersonnages.Borner(index);
+            if (reserve.TryGetValue(index, out var pile))
+                while (pile.Count > 0)
+                {
+                    GameObject libre = pile.Pop();
+                    if (libre == null) continue; // détruit avec l'ancienne scène
+                    libre.transform.SetParent(parent, false);
+                    libre.transform.localPosition = Vector3.zero;
+                    libre.transform.localRotation = Quaternion.identity;
+                    libre.transform.localScale = Vector3.one;
+                    libre.SetActive(true);
+                    return libre;
+                }
+
+            GameObject source = CataloguePersonnages.ChargerBoomerang(index);
+            if (source == null) return null;
+            GameObject neuf = AssembleurPersonnage.Poser(source, parent);
+            neuf.name = "Modele_" + CataloguePersonnages.Get(index).FichierBoomerang;
+            return neuf;
+        }
+
+        public static void RendreModele(GameObject modele, int index)
+        {
+            if (modele == null) return;
+            MettreSorts(modele, index, SortsVisuels.Aucun);
+            modele.transform.SetParent(null, false);
+            modele.SetActive(false);
+            index = CataloguePersonnages.Borner(index);
+            if (!reserve.TryGetValue(index, out var pile)) reserve[index] = pile = new System.Collections.Generic.Stack<GameObject>();
+            pile.Push(modele);
+        }
+
+        /// <summary>Le boomerang va être détruit : son modèle retourne en réserve.</summary>
+        public static void Liberer(GameObject boomerang)
+        {
+            // Pendant un changement de scène, tout est déjà en train d'être détruit
+            if (!boomerang.scene.isLoaded || !boomerang.TryGetComponent(out ApparenceBoomerang app) || app.modele == null) return;
+            RendreModele(app.modele, app.indexActuel);
+            app.modele = null;
+            app.indexActuel = -1;
+        }
+
+        /// <summary>Échelle à donner au modèle n°index pour qu'il ait la taille du boomerang d'origine du prefab.</summary>
+        public static float EchellePour(GameObject prefab, int index, GameObject modele)
+        {
+            if (taillePrefab < 0f) taillePrefab = TailleHorizontale(prefab.transform, prefab.transform, null);
+            float t = TailleModele(index, modele);
+            return taillePrefab > 0.001f && t > 0.001f ? taillePrefab / t * prefab.transform.localScale.x : 1f;
+        }
+
+        private static float taillePrefab = -1f;
+
+        /// <summary>Largeur d'un modèle, mesurée une fois puis gardée : le calcul parcourt tous les maillages.</summary>
+        private static float TailleModele(int index, GameObject modele)
+        {
+            if (!tailles.TryGetValue(index, out float t)) tailles[index] = t = TailleHorizontale(modele.transform, modele.transform, modele.transform.Find("Sorts"));
+            return t;
+        }
+
         private static ApparenceBoomerang Obtenir(GameObject cible)
         {
             var app = cible.GetComponent<ApparenceBoomerang>();
@@ -85,18 +159,15 @@ namespace BoomerangFPS.Boomerang
             index = CataloguePersonnages.Borner(index);
             if (index == indexActuel && modele != null) return;
 
-            GameObject source = CataloguePersonnages.ChargerBoomerang(index);
-            if (source == null) return;
-
             // Taille du visuel d'origine, mesurée une seule fois (avant de le masquer)
-            if (tailleOrigine < 0f) tailleOrigine = TailleHorizontale(transform, true);
+            if (tailleOrigine < 0f) tailleOrigine = TailleHorizontale(transform, transform, modele != null ? modele.transform : null);
 
-            if (modele != null) Destroy(modele);
-            modele = AssembleurPersonnage.Poser(source, transform);
-            modele.name = "Modele_" + CataloguePersonnages.Get(index).FichierBoomerang;
+            GameObject nouveau = PrendreModele(index, transform);
+            if (nouveau == null) return;
+            RendreModele(modele, indexActuel);
+            modele = nouveau;
 
-            // Mesurée une fois par modèle, puis gardée : le calcul parcourt tous les maillages
-            if (!tailles.TryGetValue(index, out float tailleModele)) tailles[index] = tailleModele = TailleHorizontale(modele.transform, false);
+            float tailleModele = TailleModele(index, modele);
             if (tailleOrigine > 0.001f && tailleModele > 0.001f)
                 modele.transform.localScale = Vector3.one * (tailleOrigine / tailleModele);
 
@@ -112,21 +183,21 @@ namespace BoomerangFPS.Boomerang
         }
 
         /// <summary>
-        /// Plus grande largeur (X ou Z) des maillages sous "racine", dans le repère de cet objet.
-        /// ignorerModele : ne pas compter le modèle déjà ajouté.
+        /// Plus grande largeur (X ou Z) des maillages sous "racine", dans le repère de "repere".
+        /// ignorer : partie à ne pas compter (peut être null).
         /// </summary>
-        private float TailleHorizontale(Transform racine, bool ignorerModele)
+        private static float TailleHorizontale(Transform repere, Transform racine, Transform ignorer)
         {
             bool vide = true;
             Bounds b = new Bounds();
             foreach (MeshFilter mf in racine.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (mf.sharedMesh == null) continue;
-                if (ignorerModele && modele != null && mf.transform.IsChildOf(modele.transform)) continue;
+                if (ignorer != null && mf.transform.IsChildOf(ignorer)) continue;
                 var r = mf.GetComponent<MeshRenderer>();
                 if (r != null && !r.enabled) continue;
                 Bounds mb = mf.sharedMesh.bounds;
-                Matrix4x4 m = transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                Matrix4x4 m = repere.worldToLocalMatrix * mf.transform.localToWorldMatrix;
                 for (int i = 0; i < 8; i++)
                 {
                     Vector3 coin = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));

@@ -58,6 +58,9 @@ namespace BoomerangFPS.Boomerang
         [SyncVar] private uint netIdLanceur;
         public uint NetIdLanceur => netIdLanceur;
         public bool EnVol => enVol;
+        public SortsVisuels Sorts => (SortsVisuels)modesVisuels;
+        public float Vitesse => vitesse;
+        public float DistanceMax => distanceMax;
 
         /// <summary>Boomerangs présents (sur chaque PC).</summary>
         public static readonly List<BoomerangProjectile> Actifs = new List<BoomerangProjectile>();
@@ -144,8 +147,20 @@ namespace BoomerangFPS.Boomerang
             }
 
             AppliquerVisuels();
+
+            // Mon propre lancer, sur un client : une image est déjà partie de ma main, elle représente ce boomerang
+            if (!isServer && JoueurReseau.Local != null && netIdLanceur == JoueurReseau.Local.netId && (Sorts & SortsVisuels.Secondaire) == 0
+                && JoueurReseau.Local.TryGetComponent(out BoomerangPredit predit) && predit.Raccorder(this))
+            {
+                foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+                    if (!(r is ParticleSystemRenderer)) r.enabled = false;
+                return;
+            }
             ApparenceBoomerang.AppliquerPourLanceur(gameObject, netIdLanceur);
         }
+
+        // Appelé juste avant la destruction, chez chaque client (et chez l'hôte)
+        public override void OnStopClient() => ApparenceBoomerang.Liberer(gameObject);
 
         public void Lancer(Transform lanceur, Vector3 position, Vector3 direction,
                            float multiplicateurForce = 1f, Action callbackRecuperation = null)
@@ -496,13 +511,17 @@ namespace BoomerangFPS.Boomerang
             }
         }
 
+        public static Color CouleurTrainee(SortsVisuels modes)
+        {
+            if ((modes & SortsVisuels.Feu) != 0) return new Color(1f, 0.4f, 0f);          // orange
+            if ((modes & SortsVisuels.Glace) != 0) return new Color(0.4f, 0.8f, 1f);      // bleu glace
+            if ((modes & SortsVisuels.Chaos) != 0) return new Color(1f, 0f, 1f);          // magenta
+            return Color.white;
+        }
+
         private void AppliquerCouleurTrail(SortsVisuels modes)
         {
-            Color couleur = Color.white;
-
-            if ((modes & SortsVisuels.Feu) != 0) couleur = new Color(1f, 0.4f, 0f);          // orange
-            else if ((modes & SortsVisuels.Glace) != 0) couleur = new Color(0.4f, 0.8f, 1f); // bleu glace
-            else if ((modes & SortsVisuels.Chaos) != 0) couleur = new Color(1f, 0f, 1f);     // magenta
+            Color couleur = CouleurTrainee(modes);
 
             if (couleur == couleurTrail) return;
             couleurTrail = couleur;

@@ -13,7 +13,7 @@ for p in('persos','kit','livres','demo','sons'):
 kit=json.load(open(V+'kit.json')); plans=[json.load(open(V+f'Plans/{n}.json')) for n in('Jardin','Temple','Marche')]; U={x['n'] for q in plans for x in q['pieces']}
 pk('persos/nova',pe(['Nova','Pixel'])+bo(['Etoile','Eclair'])); pk('persos/autres',pe([c for c in C if c not in('Nova','Pixel')])+bo([x for x in B if x not in('Etoile','Eclair')])+T)
 for p in('demo','kit'):
-    pk(p+'/decor',[(k['nom'],f"Kit/{k['nom']}.glb") for k in kit if p=='kit' or k['nom'] in U]+L); pk(p+'/persos',pe(C,p=='demo')+bo(B)+(T+I if p=='demo' else []))
+    pk(p+'/decor',[(k['nom'],f"Kit/{k['nom']}.glb") for k in kit if p=='kit' or k['nom'] in U]+([(n[:-4]+'_loin','KitLoin/'+n) for n in sorted(os.listdir(V+'KitLoin')) if n[:-4] in U] if p=='demo' else [])+L); pk(p+'/persos',pe(C,p=='demo')+bo(B)+(T+I if p=='demo' else []))
     open(P+p+'/plans.json','w').write('[\n'+',\n'.join(json.dumps(q,ensure_ascii=False,separators=(',',':')) for q in plans)+'\n]')
 json.dump(kit,open(P+'kit/pieces.json','w'),ensure_ascii=False)
 pk('livres/livres',L+I); pk('livres/boomerangs',bo(B))

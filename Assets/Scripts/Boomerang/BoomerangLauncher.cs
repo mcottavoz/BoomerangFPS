@@ -93,6 +93,13 @@ namespace BoomerangFPS.Boomerang
         // ─── Propriétés publiques ───
         public bool BoomerangEnVol => boomerangsEnVol > 0;
 
+        /// <summary>
+        /// Le boomerang a-t-il quitté la main, à l'écran ? Vrai dès mon clic (image prédite), alors que BoomerangEnVol
+        /// attend la réponse du serveur.
+        /// </summary>
+        public bool EnVolAffiche => boomerangsEnVol > 0 || (prediction != null && prediction.Actif);
+        private BoomerangPredit prediction;
+
         /// <summary>Rattrapage parfait réussi : le prochain lancer est chargé d'office.</summary>
         public bool BonusParfait => Time.time < finBonusParfait;
 
@@ -106,7 +113,7 @@ namespace BoomerangFPS.Boomerang
         {
             get
             {
-                if (!appuiEnCours || BoomerangEnVol) return 0f;
+                if (!appuiEnCours || EnVolAffiche) return 0f;
                 if (BonusParfait) return 1f;
                 float duree = Time.time - debutAppui;
                 if (duree < seuilTapVsCharge) return 0f;
@@ -158,7 +165,7 @@ namespace BoomerangFPS.Boomerang
 
         private void Update()
         {
-            bool enVol = BoomerangEnVol;
+            bool enVol = EnVolAffiche;
             if (volAvant && !enVol && Reseau.EstControleIci(this)) SurRetourEnMain();
             volAvant = enVol;
         }
@@ -212,7 +219,7 @@ namespace BoomerangFPS.Boomerang
 
             float dureeAppui = Time.time - debutAppui;
 
-            if (BonusParfait && !BoomerangEnVol)
+            if (BonusParfait && !EnVolAffiche)
             {
                 // Bonus de rattrapage : même un clic court lance à pleine puissance
                 appuiEnCours = false;
@@ -223,11 +230,11 @@ namespace BoomerangFPS.Boomerang
             {
                 appuiEnCours = false;
                 // Un clic pour rattraper le boomerang ne doit pas partir en coup de poing
-                if (!BoomerangEnVol || !RetourImminent()) DemanderMelee();
+                if (!EnVolAffiche || !RetourImminent()) DemanderMelee();
             }
             else
             {
-                if (BoomerangEnVol)
+                if (EnVolAffiche)
                 {
                     // Relâché un peu trop tôt : on s'en souvient un instant
                     finMemoire = Time.time + ReglesCombat.MemoireLancer;
@@ -301,8 +308,29 @@ namespace BoomerangFPS.Boomerang
                              + pointDeLancement.forward * offsetLancement.z;
             Vector3 direction = ViserLeCentre(position);
 
-            if (Reseau.EnLigne) CmdLancer(position, direction, ratioCharge);
+            if (Reseau.EnLigne)
+            {
+                if (!isServer) Predire(position, direction, ratioCharge);
+                CmdLancer(position, direction, ratioCharge);
+            }
             else ExecuterLancer(position, direction, ratioCharge);
+        }
+
+        /// <summary>Client : fait partir une image du boomerang sans attendre le serveur (voir BoomerangPredit).</summary>
+        private void Predire(Vector3 position, Vector3 direction, float ratioCharge)
+        {
+            if (!TryGetComponent(out JoueurReseau moi)) return;
+            if (prediction == null) prediction = gameObject.AddComponent<BoomerangPredit>();
+
+            // Mêmes règles que ExecuterLancer sur le serveur
+            var sorts = Spells.SortsVisuels.Aucun;
+            if (TryGetComponent(out Spells.SpellManager spells))
+            {
+                sorts = Spells.VisuelsSpells.Accessoires(spells.SpellsActifs);
+                foreach (Spells.SpellBase s in spells.SpellsActifs)
+                    if (s is Spells.SpellInversion) { direction = -direction; break; }
+            }
+            prediction.Lancer(prefabBoomerang, moi.Look.boomerang, sorts, position, direction, Mathf.Lerp(forceMin, forceMax, ratioCharge));
         }
 
         /// <summary>
@@ -419,8 +447,12 @@ namespace BoomerangFPS.Boomerang
             float multiplicateurForce = Mathf.Lerp(forceMin, forceMax, ratioCharge);
 
             // Direction inversée si le spell d'inversion est actif
-            if (ProchainLancerInverse) direction = -direction;
-            ProchainLancerInverse = false; // consomme le one-shot
+            if (ProchainLancerInverse)
+            {
+                direction = -direction;
+                ProchainLancerInverse = false; // ne sert qu'une fois : la case du sort se libère
+                if (TryGetComponent(out Spells.SpellManager spells)) spells.Consommer<Spells.SpellInversion>();
+            }
 
             // Spawn UN SEUL boomerang principal (il se divisera lui-même à la distance max si multi actif)
             SpawnerUnBoomerang(position, direction, multiplicateurForce, true, Mathf.Lerp(ReglesCombat.DegatsChargeMin, ReglesCombat.DegatsChargeMax, ratioCharge));

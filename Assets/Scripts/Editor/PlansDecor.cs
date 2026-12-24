@@ -16,6 +16,7 @@ namespace BoomerangFPS.EditorTools
     {
         private const string Dossier = "Assets/Data/Plans";
         private const string DossierKit = "Assets/Art/KitDecor";
+        private const string DossierLoin = "Assets/Art/KitDecorLoin"; // versions allégées, créées par lod.py
         private const string CheminMatiere = KitArene.DossierMateriaux + "/Kit_Decor.mat";
         private static readonly string[] Fichiers = { "Jardin", "Temple", "Marche" };
 
@@ -69,6 +70,7 @@ namespace BoomerangFPS.EditorTools
         public static void Construire(Plan plan, KitArene.Constructeur c)
         {
             var modeles = new Dictionary<string, GameObject>();
+            var lointains = new Dictionary<string, GameObject>(); // seulement les pièces qui gagnent à être allégées
             Material matiere = null;
             foreach (Piece piece in plan.pieces)
             {
@@ -76,11 +78,12 @@ namespace BoomerangFPS.EditorTools
                 {
                     modele = AssetDatabase.LoadAssetAtPath<GameObject>($"{DossierKit}/{piece.n}.glb");
                     modeles[piece.n] = modele;
+                    lointains[piece.n] = AssetDatabase.LoadAssetAtPath<GameObject>($"{DossierLoin}/{System.IO.Path.GetFileName(piece.n)}.glb");
                     if (modele == null) Debug.LogWarning($"[PlansDecor] Pièce introuvable : {piece.n}");
                 }
                 if (modele == null) continue;
                 if (matiere == null) matiere = MatiereCommune(modele);
-                c.Decor(modele, Point(piece.p), Angle(piece.r), Taille(piece.e), matiere);
+                c.Decor(modele, lointains[piece.n], Point(piece.p), Angle(piece.r), Taille(piece.e), matiere);
             }
 
             foreach (Boite b in plan.collisions)

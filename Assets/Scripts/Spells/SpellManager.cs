@@ -32,6 +32,9 @@ namespace BoomerangFPS.Spells
         // === Événement pour l'UI ===
         public System.Action<List<SpellBase>> surChangementSpells;
 
+        /// <summary>Un spell vient d'être obtenu (sur tous les PC).</summary>
+        public System.Action<SpellBase> surSpellObtenu;
+
         public List<SpellBase> SpellsActifs => listeSpells;
 
         public override void OnStartClient()
@@ -91,6 +94,7 @@ namespace BoomerangFPS.Spells
 
             // Notifie l'UI
             surChangementSpells?.Invoke(listeSpells);
+            surSpellObtenu?.Invoke(clone);
         }
 
         /// <summary>Serveur : retire un spell et son effet.</summary>
@@ -118,6 +122,7 @@ namespace BoomerangFPS.Spells
         private void SurListeReseauChangee(SyncList<int>.Operation op, int index, int valeur)
         {
             ReconstruireDepuisReseau();
+            if (op == SyncList<int>.Operation.OP_ADD && listeSpells.Count > 0) surSpellObtenu?.Invoke(listeSpells[listeSpells.Count - 1]);
         }
 
         private void ReconstruireDepuisReseau()

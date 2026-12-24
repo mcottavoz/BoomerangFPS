@@ -67,14 +67,17 @@ namespace BoomerangFPS.Network
             if (Reseau.EnLigne) return;
             EstSolo = true;
             NetworkServer.listen = false;
+            SteamBoomerang.ChoisirTransport(this, false);
             onlineScene = scene ?? sceneSolo;
             StartHost();
         }
 
         /// <summary>Crée une partie que les autres peuvent rejoindre, et va au lobby.</summary>
-        public void Heberger()
+        /// <param name="parSteam">Vrai : appelé par SteamBoomerang, une fois le salon Steam créé.</param>
+        public void Heberger(bool parSteam = false)
         {
             if (Reseau.EnLigne) return;
+            SteamBoomerang.ChoisirTransport(this, parSteam);
             EstSolo = false;
             NetworkServer.listen = true;
             onlineScene = sceneLobby;
@@ -82,9 +85,11 @@ namespace BoomerangFPS.Network
         }
 
         /// <summary>Rejoint une partie (adresse IP, ou "localhost" sur le même PC).</summary>
-        public void Rejoindre(string adresse)
+        /// <param name="parSteam">Vrai : l'adresse est l'identifiant Steam de l'hôte.</param>
+        public void Rejoindre(string adresse, bool parSteam = false)
         {
             if (Reseau.EnLigne) return;
+            SteamBoomerang.ChoisirTransport(this, parSteam);
             EstSolo = false;
             DernierMessage = "";
             networkAddress = string.IsNullOrWhiteSpace(adresse) ? "localhost" : adresse.Trim();
@@ -138,13 +143,18 @@ namespace BoomerangFPS.Network
         public override void OnStopHost()
         {
             base.OnStopHost();
+            SteamBoomerang.QuitterLobby();
             EstSolo = false;
         }
 
         public override void OnStopClient()
         {
             base.OnStopClient();
-            if (!NetworkServer.active) EstSolo = false;
+            if (!NetworkServer.active)
+            {
+                EstSolo = false;
+                SteamBoomerang.QuitterLobby();
+            }
         }
 
         public override void OnDestroy()

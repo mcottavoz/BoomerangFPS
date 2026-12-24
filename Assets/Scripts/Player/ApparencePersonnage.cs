@@ -40,7 +40,6 @@ namespace BoomerangFPS.Player
         private BoomerangLauncher lanceur;
         private JoueurReseau joueur;
         private SpellManager spells;
-        private int nombreSpells;
 
         private string clipCourant;
         private float finClipUnique, finEclair = -1f, finEtourdi = -1f, debutFin = -1f;
@@ -57,28 +56,28 @@ namespace BoomerangFPS.Player
             health = GetComponent<Health>();
             lanceur = GetComponent<BoomerangLauncher>();
             joueur = GetComponent<JoueurReseau>();
-            spells = GetComponent<SpellManager>();
-            if (spells != null) spells.surChangementSpells += SurSpells;
             racineCubes = AssembleurPersonnage.Chercher(transform, "Personnage");
+            spells = GetComponent<SpellManager>();
+            if (spells == null) return;
+            spells.surChangementSpells += SurSpells;
+            spells.surSpellObtenu += SurSpellObtenu;
         }
 
         private void OnDestroy()
         {
-            if (spells != null) spells.surChangementSpells -= SurSpells;
+            if (spells == null) return;
+            spells.surChangementSpells -= SurSpells;
+            spells.surSpellObtenu -= SurSpellObtenu;
         }
 
-        /// <summary>Un livre a été ramassé : bruit du spell, et accessoires sur le boomerang en main.</summary>
-        private void SurSpells(System.Collections.Generic.List<SpellBase> liste)
+        /// <summary>Un livre a été ramassé : bruit du spell.</summary>
+        private void SurSpellObtenu(SpellBase spell)
         {
-            // Côté client, un remplacement arrive en deux temps (retrait puis ajout) : on n'annonce que l'ajout
-            if (liste.Count > 0 && (liste.Count > nombreSpells || Reseau.AAutorite(joueur)))
-            {
-                string son = VisuelsSpells.Son(liste[liste.Count - 1]);
-                if (son != null) SonsJeu.Jouer(son, PositionSon);
-            }
-            nombreSpells = liste.Count;
-            MajSorts();
+            string son = VisuelsSpells.Son(spell);
+            if (son != null) SonsJeu.Jouer(son, PositionSon);
         }
+
+        private void SurSpells(System.Collections.Generic.List<SpellBase> liste) => MajSorts();
 
         private void MajSorts()
         {
@@ -299,7 +298,7 @@ namespace BoomerangFPS.Player
         private void SuivreBoomerang()
         {
             if (lanceur == null) return;
-            bool enVol = lanceur.BoomerangEnVol;
+            bool enVol = lanceur.EnVolAffiche;
             if (mainBoomerang != null)
                 foreach (Transform enfant in mainBoomerang)
                     if (enfant.gameObject.activeSelf == enVol) enfant.gameObject.SetActive(!enVol);

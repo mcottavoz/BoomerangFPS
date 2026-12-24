@@ -86,8 +86,10 @@ const Vue = (() => {
   }
 
   // Arène : une InstancedMesh par sorte de pièce, une seule matière
+  // Au-delà de LOIN mètres, les pièces qui ont une version allégée (<nom>_loin) l'utilisent : maj(position) refait le tri
+  const LOIN = 15;
   async function arene(plan) {
-    const g = new THREE.Group(), sortes = {}; let matiere = null, tris = 0;
+    const g = new THREE.Group(), sortes = {}, tri = []; let matiere = null, tris = 0;
     plan.pieces.forEach(p => (sortes[p.n] ??= []).push(p));
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
     for (const [n, liste] of Object.entries(sortes)) {
@@ -97,9 +99,12 @@ const Vue = (() => {
         matiere ??= o.material;
         const im = new THREE.InstancedMesh(o.geometry, matiere, liste.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false;
         liste.forEach((p, i) => { m.compose(new THREE.Vector3(...p.p), q.setFromAxisAngle(Y, p.r * Math.PI / 180), new THREE.Vector3(...p.e)).multiply(o.matrixWorld); im.setMatrixAt(i, m); });
+        if (tampons[n + '_loin']) tri.push({ n, liste, im, M: liste.map((_, i) => { const x = new THREE.Matrix4(); im.getMatrixAt(i, x); return x; }) });
         tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * liste.length; g.add(im);
       });
     }
+    for (const t of tri) (await analyser(t.n + '_loin')).scene.traverse(o => { if (o.isMesh) { t.loin = new THREE.InstancedMesh(o.geometry, matiere, t.liste.length); t.loin.count = 0; t.loin.receiveShadow = true; t.loin.frustumCulled = false; g.add(t.loin); } });
+    g.userData.maj = c => { for (const t of tri) { let a = 0, b = 0; t.liste.forEach((p, i) => { const d = (p.p[0] - c.x) ** 2 + (p.p[1] - c.y) ** 2 + (p.p[2] - c.z) ** 2; if (d < LOIN * LOIN) t.im.setMatrixAt(a++, t.M[i]); else t.loin.setMatrixAt(b++, t.M[i]); }); t.im.count = a; t.loin.count = b; t.im.instanceMatrix.needsUpdate = t.loin.instanceMatrix.needsUpdate = true; } };
     g.userData.tris = Math.round(tris); return g;
   }
   const couleur = c => new THREE.Color(c[0], c[1], c[2]).convertSRGBToLinear();

@@ -386,12 +386,35 @@ namespace BoomerangFPS.EditorTools
                 Statique(go);
             }
 
-            /// <summary>Pièce de décor (.glb) : visuel seulement, sans collision.</summary>
-            public void Decor(GameObject modele, Vector3 position, float rotationY, Vector3 echelle, Material matiere)
+            /// <summary>
+            /// Pièce de décor (.glb) : visuel seulement, sans collision.
+            /// modeleLoin : version allégée affichée au-delà d'une quinzaine de mètres (peut être null).
+            /// </summary>
+            public void Decor(GameObject modele, GameObject modeleLoin, Vector3 position, float rotationY, Vector3 echelle, Material matiere)
             {
                 if (decor == null) decor = Enfant("Decor");
+                if (modeleLoin == null) { Poser(modele, decor, position, rotationY, echelle, matiere); return; }
+
+                // Concept Unity : un LODGroup choisit la version à dessiner selon la place que l'objet prend à l'écran
+                var groupe = new GameObject(modele.name);
+                groupe.transform.SetParent(decor, false);
+                groupe.transform.SetPositionAndRotation(position, Quaternion.Euler(0, rotationY, 0));
+                Renderer[] pres = Poser(modele, groupe.transform, position, rotationY, echelle, matiere);
+                Renderer[] loin = Poser(modeleLoin, groupe.transform, position, rotationY, echelle, matiere);
+                var lod = groupe.AddComponent<LODGroup>();
+                lod.SetLODs(new[] { new LOD(0.5f, pres), new LOD(0.01f, loin) });
+                lod.RecalculateBounds();
+
+                // Part de l'écran qu'occupe l'objet à DistanceLoin, avec le champ de vision par défaut (75°)
+                const float distanceLoin = 15f;
+                float seuil = Mathf.Clamp(lod.size / (2f * distanceLoin * Mathf.Tan(37.5f * Mathf.Deg2Rad)), 0.012f, 0.9f);
+                lod.SetLODs(new[] { new LOD(seuil, pres), new LOD(Mathf.Min(0.006f, seuil * 0.4f), loin) });
+            }
+
+            private Renderer[] Poser(GameObject modele, Transform parent, Vector3 position, float rotationY, Vector3 echelle, Material matiere)
+            {
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(modele, scene);
-                go.transform.SetParent(decor, false);
+                go.transform.SetParent(parent, false);
                 go.transform.SetPositionAndRotation(position, Quaternion.Euler(0, rotationY, 0));
                 go.transform.localScale = echelle;
                 foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
@@ -404,6 +427,7 @@ namespace BoomerangFPS.EditorTools
                 // identiques, mais il ignore les objets déjà fusionnés (et la fusion copierait 400 000 triangles en mémoire)
                 foreach (Transform t in go.GetComponentsInChildren<Transform>())
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+                return go.GetComponentsInChildren<Renderer>();
             }
 
             // ─── Pièges (instances des prefabs du kit) ───

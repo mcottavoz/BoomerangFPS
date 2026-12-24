@@ -32,10 +32,14 @@ Tous les réglages du combat sont dans `Assets/Scripts/Combat/ReglesCombat.cs`.
 **Réseau :** le serveur décide de tout. Un coup reçu par un joueur distant attend la moitié de son ping (0,2 s maximum) avant de
 s'appliquer, pour qu'une parade faite à temps sur son écran compte. Le serveur limite aussi la cadence des coups et des lancers.
 
+**Lancer sans retard :** chez un client, une image du boomerang part tout de suite de la main (`BoomerangPredit`). Quand le vrai arrive
+du serveur, il reste caché et l'image le rejoint en douceur. L'image ne fait aucun dégât : seul le vrai compte.
+
 ## Bugs corrigés
 - Le bouclier rendait les PV après coup : il ne protégeait pas d'un coup mortel, et restait affiché après s'être cassé.
 - Les sorts Explosif et Multi restaient actifs pour toujours, même remplacés.
 - Avec deux exemplaires d'un sort, perdre le plus ancien coupait aussi l'autre.
+- La case du sort Inversion restait occupée après usage.
 - Un ennemi gelé pouvait continuer d'attaquer.
 - Plusieurs brûlures s'additionnaient sans limite.
 
@@ -51,20 +55,22 @@ s'appliquer, pour qu'une parade faite à temps sur son écran compte. Le serveur
 | Joueur : deux déplacements de capsule par image | un seul |
 | Sons et boomerangs chargés à la première utilisation | chargés à l'avance |
 | `r.material` à chaque dégât (copie du matériau) | `MaterialPropertyBlock` |
+| Décor toujours en détail complet | 49 pièces ont une version allégée au-delà de 15 m (`lod.py`). Mesuré dans la version navigateur : 36 % de triangles en moins depuis un point d'apparition. |
+| Modèle du boomerang créé et détruit à chaque lancer | réserve de modèles (`ApparenceBoomerang`) ; l'objet réseau, léger, reste géré par Mirror |
 | Décor en Static Batching | laissé au GPU Resident Drawer (déjà activé) ; petits objets sans ombre |
 
-**Réglages du projet :** 2 cascades d'ombres au lieu de 4, ombres douces en qualité moyenne, SSAO en demi-résolution, copie de
+**Réglages du projet :** `lodBias` à 1 en qualité PC (avant 2), 2 cascades d'ombres au lieu de 4, ombres douces en qualité moyenne, SSAO en demi-résolution, copie de
 l'image désactivée (aucun shader du projet ne la lit ; celle de profondeur reste, l'eau de Medieval Cute Series s'en sert), 5 pas de physique au maximum par image.
 **Options du joueur :** images par seconde (144 par défaut), secousses de la caméra. Sur un petit PC, choisir la qualité « Mobile ».
 
 ## À vérifier dans Unity
 1. Parade, esquive, rattrapage parfait en solo, puis à 2 avec du ping (composant Latency Simulation de Mirror).
-2. Feu et glace : les flaques s'affichent chez les deux joueurs et blessent bien.
-3. Les personnages ne disparaissent pas au bord de l'écran (sinon augmenter la marge `b.Expand` dans `ApparencePersonnage`).
-4. Profiler : `Le Jardin`, 6 joueurs, colonne GC Alloc et temps par image, avec un Development Build.
-5. Les arènes décorées déjà générées doivent l'être de nouveau pour profiter des réglages du décor.
+2. À 2 avec du ping, chez le client : le boomerang part au clic, sans saut ni double image, et revient bien en main.
+3. Feu et glace : les flaques s'affichent chez les deux joueurs et blessent bien.
+4. Les personnages ne disparaissent pas au bord de l'écran (sinon augmenter la marge `b.Expand` dans `ApparencePersonnage`).
+5. Profiler : `Le Jardin`, 6 joueurs, colonne GC Alloc et temps par image, avec un Development Build.
+6. Les arènes décorées déjà générées doivent l'être de nouveau pour profiter des réglages du décor.
 
 ## Pas encore fait
-- Boomerang prédit chez le client : avec du ping, il apparaît encore avec un léger retard chez celui qui lance.
-- Réserve d'objets pour les boomerangs eux-mêmes : à faire seulement si le Profiler montre des à-coups au lancer.
-- Niveaux de détail (LOD) pour les personnages et les arbres.
+- Modèles allégés pour les personnages : 6 × 3 300 triangles, le gain serait minuscule.
+- Prédiction des boomerangs secondaires (Multi) : ils apparaissent en bout de course, le retard ne se remarque pas.

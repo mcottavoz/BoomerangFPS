@@ -91,7 +91,7 @@ async function installer(cle) {
     g.position.set(...a); g.position.y = fondSol(a[0], a[1] + 1, a[2]); g.rotation.y = Math.atan2(-a[0], -a[2]); m.add(g);
     per.anim.jouer(k % 2 ? 'Idle' : 'Danse', 0); cibles.push({ boom: d.boom, nom: d.nom, per, g, pv: 100, mort: 0, gel: 0, brule: 0, tir: 3 + k * 1.3 + Math.random() * 2, arme: 0, repos: k % 2 ? 'Idle' : 'Danse', fin: 0, k });
   }));
-  if (cle !== look.arene) return;
+  if (cle !== look.arene) return; dernierTri = temps; // les ombres du décor sont calculées une fois, avec les modèles complets
   $('lieu').textContent = p.nom; placer(); await equiper(); pret = true; $('go').disabled = false; $('go').textContent = 'Jouer'; image(0);
 }
 async function nouveauLivre(l) {
@@ -117,7 +117,7 @@ function majPV() { const i = $('pv').firstElementChild; i.style.width = P.pv + '
 const regard = () => new V3(0, 0, -1).applyEuler(new THREE.Euler(P.pitch, P.yaw, 0, 'YXZ'));
 const oeil = () => P.pos.clone().setY(P.pos.y + 1.7);
 function unique(n) { finUnique = temps + bras.anim.jouer(n, .04); }
-const reserve = {};
+const reserve = {}; let dernierTri = -9;
 const monVol = () => vols.some(v => !v.second && v.prop === MOI);
 function bandeau(t, c) { $('coup').textContent = t; $('coup').style.color = c; $('coup').style.opacity = 1; finCoup = temps + 1; } let finCoup = 0;
 function parer() { if (!joue || P.mort || temps < pretParade) return; finParade = temps + REGLES.parade; pretParade = temps + REGLES.rParade; charge = -1; sonCharge?.stop(); sonCharge = null; $('jauge').firstElementChild.style.width = 0; unique('Parade'); }
@@ -241,6 +241,7 @@ function image(dt) {
   if (temps > finCoup) $('coup').style.opacity = 0; $('hud').classList.toggle('protege', temps < protege && !P.mort);
   cibles.forEach(c => c.per.anim.mixer.update(dt)); livres.forEach(l => { l.anim?.mixer.update(dt); if (l.g && !l.ouvre) l.g.rotation.y += dt * 1.2; });
   portails.forEach(q => q.v.material.opacity = .6 + .2 * Math.sin(temps * 4)); tremplins.forEach(t => t.pl.scale.y = temps - (t.t || -9) < .3 ? .4 : 1);
+  if (!R.shadowMap.needsUpdate && Math.abs(temps - dernierTri) > .4) { dernierTri = temps; monde.userData.maj(cam.position); }
   $('rouge').style.opacity = Math.max(0, $('rouge').style.opacity - dt * 1.6); if (temps > finMsg) $('msg').style.opacity = 0;
   R.render(S, cam);
 }
@@ -284,7 +285,7 @@ $('aide').textContent = tactile ? 'Rond à gauche pour marcher, glisse à droite
 majMenu();
 let avant = 0, reste = 0;
 function boucle(t) { requestAnimationFrame(boucle); if (window.__stop) return; const dt = Math.min(.1, (t - avant) / 1000 || 0); avant = t; if (!monde) return; reste += dt; while (reste >= 1 / 60) { pas_(1 / 60); reste -= 1 / 60; } image(dt); }
-window.__dbg = { pas(s) { for (let i = 0; i < Math.max(1, Math.round(s * 60)); i++) pas_(1 / 60); }, parer, esquiver, lancer, get t() { return { bonus, pretParade, protege, temps }; }, set protege(v) { protege = v; }, P, look, installer, jouer, debut, relache, touches, avancer(s) { for (let i = 0; i < s * 60; i++) pas_(1 / 60); image(s); }, image, ramasser, get e() { return { joue, pret, ko, vols, cibles, livres, tremplins, portails, pics, sorts, boites, temps }; }, saut() { dernierSaut = temps; } };
+window.__dbg = { get tris() { return R.info.render.triangles; }, pas(s) { for (let i = 0; i < Math.max(1, Math.round(s * 60)); i++) pas_(1 / 60); }, parer, esquiver, lancer, get t() { return { bonus, pretParade, protege, temps }; }, set protege(v) { protege = v; }, P, look, installer, jouer, debut, relache, touches, avancer(s) { for (let i = 0; i < s * 60; i++) pas_(1 / 60); image(s); }, image, ramasser, get e() { return { joue, pret, ko, vols, cibles, livres, tremplins, portails, pics, sorts, boites, temps }; }, saut() { dernierSaut = temps; } };
 let mo = [0, 0]; const suivi = k => n => { mo[k] = n; $('go').textContent = `Chargement… ${((mo[0] + mo[1]) / 1048576).toFixed(1)} Mo`; };
 Vue.paquet('sons').catch(() => {});
 Promise.all([Vue.paquet('decor', suivi(0)), Vue.paquet('persos', suivi(1))]).then(async () => { for (const s of SPELLS) icones[s.f] = await Vue.image('Icone_' + s.f); charger(look.arene); requestAnimationFrame(boucle); }).catch(e => { $('go').textContent = 'Erreur : ' + e.message; });

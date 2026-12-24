@@ -80,7 +80,7 @@ namespace BoomerangFPS.Player
             if (modele.activeSelf != visible) { modele.SetActive(visible); clipCourant = null; }
             if (!visible) return;
 
-            bool enVol = lanceur.BoomerangEnVol;
+            bool enVol = lanceur.EnVolAffiche;
             // Pendant le lancer, c'est l'animation qui cache le boomerang au bon moment
             if (boomerang != null && Time.time >= finUnique && boomerang.activeSelf == enVol) boomerang.SetActive(!enVol);
             if (boomerang != null && !enVol && !boomerang.activeSelf) boomerang.SetActive(true);

@@ -1,7 +1,7 @@
 # BoomerangFPS — Audit et roadmap
 
 Document de référence issu de la session du 2026-11-29.
-Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
+Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks installé (voir `STEAM.md`).
 
 ---
 
@@ -14,6 +14,7 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 | 2. Flux de jeu | Configurée dans Unity (outil passé le 2026-11-30), **parcours complet à tester** |
 | 3. HUD complet | Outil passé le 2026-11-30, **à tester en jeu** |
 | 4. Arènes | Codée (compile sans erreur), **à générer et tester dans Unity** |
+| Steam | Codé (compile hors Unity), **à tester à 2 PC** : `STEAM.md` |
 | Combat et performances | Codé (compile hors Unity), **à tester et mesurer dans Unity** |
 | Contenu visuel et sonore | Codé (compile hors Unity), **à tester dans Unity** |
 | 5 à 7 | À faire |

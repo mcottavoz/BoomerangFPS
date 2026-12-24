@@ -58,6 +58,7 @@ Dans `Outils/GenerateurPersonnages` (Python : numpy, scipy, pillow ; ffmpeg pour
 | `extras.py` | bras à la première personne et tenues |
 | `livres.py` | livres de sorts et emblèmes |
 | `kit.py`, puis `arenes.py` | décor, puis plans d'arènes |
+| `lod.py` (après `kit.py` et `arenes.py`) | décor allégé vu de loin |
 | `sons.py` | sons et musiques |
 
 Les icônes de spells (`Assets/Art/IconesSorts`) sont des rendus des emblèmes : elles ne sont pas refaites par ces scripts.

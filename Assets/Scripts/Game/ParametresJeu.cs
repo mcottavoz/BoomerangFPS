@@ -109,7 +109,7 @@ namespace BoomerangFPS.Game
                 string p = PlayerPrefs.GetString(ClePseudo, "");
                 if (string.IsNullOrWhiteSpace(p))
                 {
-                    p = "Joueur" + Random.Range(100, 1000);
+                    p = NettoyerPseudo(Network.SteamBoomerang.MonNom ?? "Joueur" + Random.Range(100, 1000));
                     PlayerPrefs.SetString(ClePseudo, p);
                 }
                 return p;
