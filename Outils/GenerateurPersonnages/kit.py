@@ -21,7 +21,7 @@ PAL = {
     "Feuille": (98, 172, 96), "Feuille2": (74, 142, 84), "Sapin": (62, 128, 96), "Tronc": (120, 84, 58),
     "Metal": (112, 120, 134), "Tuile": (192, 84, 72), "Blanc": (242, 238, 230), "Jaune": (244, 200, 72),
     "Eau": (92, 172, 222), "Eau2": (150, 206, 240), "Rose": (236, 140, 160), "Violet": (170, 130, 210),
-    "Lumiere": (255, 226, 140), "Champi": (226, 84, 76), "Fleur": (240, 120, 150),
+    "Lumiere": (255, 226, 140), "Champi": (226, 84, 76), "Fleur": (240, 120, 150), "Orange": (246, 150, 70), "Bleuet": (110, 140, 230),
 }
 CP = chamfer_profile(0.6)
 rng = np.random.default_rng(7)
@@ -66,91 +66,261 @@ def asset(nom, cat, desc):
     return deco
 
 
+# ═════════════════════════════════════════════ DÉTAILS RÉUTILISABLES
+def touffe(a, x, z, h=0.14, mat="Herbe2", n=3, y=-0.005):
+    for k in range(n):
+        a.add(fix_winding(xf(cone(4, 0.035, h * rng.uniform(0.7, 1.1)), (1, 1, 1),
+                             rot(rng.uniform(-18, 18), rng.uniform(0, 90), rng.uniform(-18, 18)),
+                             (x + 0.035 * (k - 1), y, z + rng.uniform(-0.02, 0.02))), (x, y + 0.04, z)), mat)
+
+
+def caillou(a, x, z, r, mat="Pierre2", y=0.0):
+    a.add(hull(rng.normal(0, 1, (10, 3)) * [r, r * 0.45, r] + [x, y, z]), mat)
+
+
+def fleur(a, x, z, h=0.22, coul="Fleur", coeur="Jaune", y=0.0, taille=1.0):
+    """Petite fleur à 5 pétales sur une tige."""
+    s = taille
+    a.box((x, y + h / 2, z), (0.008 * s, h / 2, 0.008 * s), "Herbe2", 0.002)
+    a.box((x + 0.03 * s, y + h * 0.45, z), (0.025 * s, 0.006 * s, 0.012 * s), "Feuille", 0.003, R=rot(0, rng.uniform(0, 180), 25))
+    for k in range(5):
+        an = k * 72 + rng.uniform(0, 10)
+        d = np.array([np.cos(np.radians(an)), 0, np.sin(np.radians(an))]) * 0.028 * s
+        a.box((x + d[0], y + h, z + d[2]), (0.022 * s, 0.008 * s, 0.014 * s), coul, 0.004 * s, R=rot(0, -an, 0))
+    a.box((x, y + h + 0.006 * s, z), (0.016 * s, 0.01 * s, 0.016 * s), coeur, 0.004 * s)
+
+
+def tulipe(a, x, z, h=0.3, coul="Tuile", y=0.0):
+    a.box((x, y + h / 2, z), (0.009, h / 2, 0.009), "Herbe2", 0.002)
+    for sgn in (1, -1):
+        a.box((x + sgn * 0.025, y + 0.09, z), (0.012, 0.08, 0.006), "Feuille", 0.003, R=rot(0, 0, -sgn * 18))
+    a.box((x, y + h + 0.035, z), (0.035, 0.05, 0.035), coul, 0.012, taper=1.25, R=rot(0, 45, 0))
+
+
+def plaque(a, x, z, r, mat, y=0.0, ep=0.006):
+    """Tache plate irrégulière posée sur le sol (mousse, neige, herbe plus foncée)."""
+    ang = np.sort(rng.uniform(0, 2 * np.pi, 7))
+    rr = r * rng.uniform(0.6, 1.0, 7)
+    pts = [(x + q * np.cos(t), yy, z + q * np.sin(t)) for t, q in zip(ang, rr) for yy in (y, y + ep)]
+    a.add(hull(pts), mat)
+
+
+def nenuphar(a, x, z, y=0.0, r=0.13, fleurie=True):
+    ang = np.linspace(0.35, 2 * np.pi - 0.35, 8)
+    pts = [(x, yy, z) for yy in (y, y + 0.008)] + [(x + r * np.cos(t), yy, z + r * np.sin(t)) for t in ang for yy in (y, y + 0.008)]
+    a.add(hull(pts), "Feuille")
+    if fleurie:
+        for k in range(5):
+            an = k * 72
+            d = np.array([np.cos(np.radians(an)), np.sin(np.radians(an))]) * 0.025
+            a.box((x + d[0], y + 0.03, z + d[1]), (0.02, 0.012, 0.01), "Rose", 0.004, R=rot(0, -an, 25))
+        a.box((x, y + 0.035, z), (0.012, 0.01, 0.012), "Jaune", 0.004)
+
+
 # ═════════════════════════════════════════════ SOLS (2 x 2 m, dessus en y = 0)
-@asset("Sol_Herbe", "Sols", "Dalle d'herbe sur terre, quelques touffes")
+@asset("Sol_Herbe", "Sols", "Herbe sur terre : touffes, trèfles, petites fleurs et cailloux")
+def _(a):
+    a.box((0, -0.16, 0), (1, 0.09, 1), "Terre", 0.04)
+    a.box((0, -0.04, 0), (1, 0.04, 1), "Herbe", 0.03)
+    for _ in range(4):
+        plaque(a, *rng.uniform(-0.7, 0.7, 2), rng.uniform(0.15, 0.3), "Herbe2", y=-0.002)
+    for _ in range(7):
+        touffe(a, *rng.uniform(-0.85, 0.85, 2))
+    for _ in range(3):
+        fleur(a, *rng.uniform(-0.8, 0.8, 2), h=0.1, coul=rng.choice(["Blanc", "Jaune", "Fleur"]), taille=0.7)
+    for _ in range(3):
+        caillou(a, *rng.uniform(-0.85, 0.85, 2), rng.uniform(0.03, 0.06))
+    for s in (-1, 1):  # bord de terre qui dépasse un peu sous l'herbe
+        a.box((s * 0.6, -0.085, 1.0), (0.12, 0.012, 0.01), "Terre2", 0.004)
+
+
+@asset("Sol_Herbe_Fleurie", "Sols", "Prairie fleurie : herbe dense, marguerites, coquelicots, tulipes")
 def _(a):
     a.box((0, -0.16, 0), (1, 0.09, 1), "Terre", 0.04)
     a.box((0, -0.04, 0), (1, 0.04, 1), "Herbe", 0.03)
     for _ in range(5):
-        x, z = rng.uniform(-0.8, 0.8, 2)
-        for k in range(3):
-            a.add(fix_winding(xf(cone(4, 0.04, 0.14), (1, 1, 1), rot(rng.uniform(-15, 15), rng.uniform(0, 90), rng.uniform(-15, 15)), (x + 0.04 * (k - 1), -0.005, z)), (x, 0.05, z)), "Herbe2")
+        plaque(a, *rng.uniform(-0.7, 0.7, 2), rng.uniform(0.15, 0.3), "Herbe2", y=-0.002)
+    for _ in range(10):
+        touffe(a, *rng.uniform(-0.88, 0.88, 2), h=0.18)
+    for _ in range(9):
+        x, z = rng.uniform(-0.85, 0.85, 2)
+        k = rng.integers(0, 3)
+        if k == 0:
+            fleur(a, x, z, h=rng.uniform(0.15, 0.25), coul="Blanc", coeur="Jaune", taille=1.4)
+        elif k == 1:
+            fleur(a, x, z, h=rng.uniform(0.2, 0.3), coul="Champi", coeur="Basalte", taille=1.5)
+        else:
+            tulipe(a, x, z, h=rng.uniform(0.22, 0.3), coul=rng.choice(["Fleur", "Jaune", "Violet"]))
 
 
-@asset("Sol_Sable", "Sols", "Dalle de sable avec petits cailloux")
+@asset("Sol_Chemin", "Sols", "Chemin de terre battue bordé d'herbe, avec pas japonais")
+def _(a):
+    a.box((0, -0.16, 0), (1, 0.09, 1), "Terre", 0.04)
+    for s in (-1, 1):
+        a.box((s * 0.78, -0.04, 0), (0.22, 0.04, 1), "Herbe", 0.03)
+        for _ in range(3):
+            touffe(a, s * rng.uniform(0.62, 0.92), rng.uniform(-0.9, 0.9))
+        fleur(a, s * rng.uniform(0.7, 0.9), rng.uniform(-0.8, 0.8), h=0.12, coul="Jaune", taille=0.8)
+    a.box((0, -0.05, 0), (0.56, 0.03, 1), "Terre2", 0.02)
+    for z in (-0.65, 0.0, 0.65):
+        a.box((rng.uniform(-0.1, 0.1), -0.01, z), (rng.uniform(0.17, 0.22), 0.025, rng.uniform(0.13, 0.17)), "Pierre", 0.04, R=rot(0, rng.uniform(-25, 25), 0), taper=0.92)
+    for _ in range(5):
+        caillou(a, rng.uniform(-0.45, 0.45), rng.uniform(-0.9, 0.9), 0.025, "Pierre2", y=-0.02)
+
+
+@asset("Sol_Paves", "Sols", "Pavés irréguliers avec mousse dans les joints")
+def _(a):
+    a.box((0, -0.15, 0), (1, 0.1, 1), "Terre2", 0.02)
+    a.box((0, -0.06, 0), (0.99, 0.01, 0.99), "Herbe2", 0.005)
+    n = 5
+    for j in range(n):
+        dec = 0.2 if j % 2 else 0
+        x = -1.0 - dec
+        while x < 1.0:
+            w = rng.uniform(0.3, 0.45)
+            x0, x1 = max(x, -1), min(x + w, 1)
+            if x1 - x0 > 0.08:
+                z0 = -1 + 2 * j / n
+                a.box(((x0 + x1) / 2, -0.04 + rng.uniform(-0.012, 0.0), z0 + 1 / n),
+                      ((x1 - x0) / 2 - 0.02, 0.04, 1 / n - 0.02), rng.choice(["Pierre", "Pierre2", "Pierre"]), 0.03)
+            x += w
+    for _ in range(4):
+        touffe(a, *rng.uniform(-0.9, 0.9, 2), h=0.07, y=-0.02)
+
+
+@asset("Sol_Sable", "Sols", "Sable ridé par le vent, coquillages et herbe sèche")
 def _(a):
     a.box((0, -0.125, 0), (1, 0.125, 1), "Sable", 0.05)
-    for _ in range(6):
+    for k in range(6):  # rides
+        z = -0.8 + 0.32 * k + rng.uniform(-0.04, 0.04)
+        pts = [(x, 0.0, z + 0.05 * np.sin(x * 3 + k)) for x in np.linspace(-0.92, 0.92, 7)]
+        for i in range(len(pts) - 1):
+            p0, p1 = np.array(pts[i]), np.array(pts[i + 1])
+            c = (p0 + p1) / 2
+            ln = np.linalg.norm(p1 - p0)
+            ang = np.degrees(np.arctan2(p1[2] - p0[2], p1[0] - p0[0]))
+            a.box(c, (ln / 2 + 0.01, 0.01, 0.025), "Sable2", 0.008, R=rot(0, -ang, 0))
+    for _ in range(3):
         x, z = rng.uniform(-0.8, 0.8, 2)
-        r = rng.uniform(0.04, 0.08)
-        a.add(hull(rng.normal(0, 1, (10, 3)) * [r, r * 0.5, r] + [x, 0, z]), "Sable2")
+        a.box((x, 0.012, z), (0.03, 0.012, 0.025), rng.choice(["Blanc", "Rose"]), 0.01, taper=0.4, R=rot(0, rng.uniform(0, 180), 0))
+    for _ in range(4):
+        caillou(a, *rng.uniform(-0.8, 0.8, 2), rng.uniform(0.03, 0.06), "Sable2")
+    for _ in range(2):
+        touffe(a, *rng.uniform(-0.8, 0.8, 2), h=0.18, mat="Bois", n=4)
 
 
-@asset("Sol_Pierre", "Sols", "Dallage de 4 pierres taillées")
+@asset("Sol_Pierre", "Sols", "Dallage de 4 pierres taillées, mousse et éclats")
 def _(a):
     a.box((0, -0.15, 0), (1, 0.1, 1), "Pierre3", 0.02)
+    a.box((0, -0.06, 0), (0.99, 0.008, 0.99), "Herbe2", 0.004)  # mousse dans les joints
     for sx in (-0.5, 0.5):
         for sz in (-0.5, 0.5):
             dy = rng.uniform(-0.015, 0.0)
             a.box((sx, -0.05 + dy, sz), (0.47, 0.05, 0.47), rng.choice(["Pierre", "Pierre2"]), 0.03)
+            # fissure
+            a.box((sx + rng.uniform(-0.2, 0.2), 0.001 + dy, sz + rng.uniform(-0.2, 0.2)), (rng.uniform(0.08, 0.16), 0.003, 0.008), "Pierre3", 0.002, R=rot(0, rng.uniform(0, 180), 0))
+    for _ in range(3):
+        plaque(a, rng.choice([-0.97, 0.97]) * rng.uniform(0.0, 1), rng.choice([-1, 1]) * rng.uniform(0.85, 0.97), 0.08, "Herbe2", y=0.0)
+    for _ in range(2):
+        caillou(a, *rng.uniform(-0.8, 0.8, 2), 0.035, "Pierre3", y=0.0)
 
 
-@asset("Sol_Damier", "Sols", "Dallage d'arène en damier clair et sombre")
+@asset("Sol_Damier", "Sols", "Damier d'arène avec bordure et dalles usées")
 def _(a):
     a.box((0, -0.15, 0), (1, 0.1, 1), "Pierre3", 0.02)
+    for s in (-1, 1):
+        a.box((s * 0.95, -0.045, 0), (0.05, 0.045, 1), "Pierre2", 0.015)
+        a.box((0, -0.045, s * 0.95), (0.9, 0.045, 0.05), "Pierre2", 0.015)
     for i in range(4):
         for j in range(4):
-            a.box((-0.75 + 0.5 * i, -0.05, -0.75 + 0.5 * j), (0.245, 0.05, 0.245), "Blanc" if (i + j) % 2 else "Pierre2", 0.02)
+            dy = rng.uniform(-0.01, 0.0)
+            a.box((-0.675 + 0.45 * i, -0.05 + dy, -0.675 + 0.45 * j), (0.215, 0.05, 0.215), "Blanc" if (i + j) % 2 else "Pierre2", 0.02)
+    for _ in range(2):
+        a.box((rng.uniform(-0.6, 0.6), 0.001, rng.uniform(-0.6, 0.6)), (0.1, 0.003, 0.007), "Pierre3", 0.002, R=rot(0, rng.uniform(0, 180), 0))
+    a.box((0, 0.002, 0), (0.07, 0.004, 0.07), "Jaune", 0.01, R=rot(0, 45, 0))  # marque centrale
 
 
-@asset("Sol_Bois", "Sols", "Plancher de 5 lattes")
+@asset("Sol_Bois", "Sols", "Plancher de 5 lattes, nœuds du bois et clous")
 def _(a):
     a.box((0, -0.19, 0), (0.98, 0.04, 0.98), "Bois3", 0.01)
     for i in range(5):
-        a.box((-0.8 + 0.4 * i, -0.075, 0), (0.19, 0.075, 1.0), "Bois" if i % 2 else "Bois2", 0.02)
-        for z in (-0.75, 0.75):
-            a.box((-0.8 + 0.4 * i, 0.002, z), (0.02, 0.006, 0.02), "Metal", 0.004)
+        x = -0.8 + 0.4 * i
+        coupe = rng.uniform(-0.5, 0.5)
+        for z0, z1 in ((-1.0, coupe), (coupe, 1.0)):  # lattes coupées à des longueurs différentes
+            dy = rng.uniform(-0.008, 0.0)
+            a.box((x, -0.075 + dy, (z0 + z1) / 2), (0.19, 0.075, (z1 - z0) / 2 - 0.006), "Bois" if (i + (z0 > -1)) % 2 else "Bois2", 0.02)
+            for z in (z0 + 0.07, z1 - 0.07):
+                a.box((x - 0.1, 0.002 + dy, z), (0.012, 0.004, 0.012), "Metal", 0.003)
+                a.box((x + 0.1, 0.002 + dy, z), (0.012, 0.004, 0.012), "Metal", 0.003)
+        a.box((x + rng.uniform(-0.08, 0.08), 0.001, rng.uniform(-0.7, 0.7)), (0.025, 0.003, 0.04), "Bois3", 0.008)
 
 
-@asset("Sol_Lave", "Sols", "Lave avec îlots de basalte (zone dangereuse)")
+@asset("Sol_Lave", "Sols", "Lave bouillonnante avec îlots de basalte (zone dangereuse)")
 def _(a):
     a.box((0, -0.15, 0), (1, 0.1, 1), "Basalte", 0.03)
     a.box((0, -0.06, 0), (0.96, 0.03, 0.96), "Lave", 0.02)
-    for _ in range(6):
-        x, z = rng.uniform(-0.75, 0.75, 2)
-        a.box((x, -0.025, z), (0.05, 0.012, 0.05), "Lave2", 0.008, R=rot(0, rng.uniform(0, 90), 0))
+    for _ in range(8):  # coulées plus claires
+        x, z = rng.uniform(-0.8, 0.8, 2)
+        a.box((x, -0.028, z), (rng.uniform(0.06, 0.16), 0.006, 0.025), "Lave2", 0.004, R=rot(0, rng.uniform(0, 180), 0))
+    for _ in range(5):  # bulles
+        x, z = rng.uniform(-0.8, 0.8, 2)
+        r = rng.uniform(0.03, 0.06)
+        a.add(hull(rng.normal(0, 1, (10, 3)) * [r, r * 0.7, r] + [x, -0.03, z]), "Lave2")
     for _ in range(3):
         x, z = rng.uniform(-0.7, 0.7, 2)
         r = rng.uniform(0.12, 0.22)
         a.add(hull(rng.normal(0, 1, (12, 3)) * [r, 0.05, r] + [x, -0.02, z]), "Basalte2")
+    for s in (-1, 1):
+        a.box((s * 0.97, -0.03, 0), (0.03, 0.04, 1), "Basalte2", 0.01)
+        a.box((0, -0.03, s * 0.97), (0.97, 0.04, 0.03), "Basalte2", 0.01)
 
 
-@asset("Sol_Basalte", "Sols", "Roche volcanique sombre, craquelée")
+@asset("Sol_Basalte", "Sols", "Orgues de basalte : colonnes hexagonales, veines de lave")
 def _(a):
-    a.box((0, -0.125, 0), (1, 0.125, 1), "Basalte", 0.04)
-    for _ in range(4):
-        x, z = rng.uniform(-0.7, 0.7, 2)
-        a.box((x, 0.0, z), (rng.uniform(0.15, 0.3), 0.012, 0.02), "Lave", 0.006, R=rot(0, rng.uniform(0, 180), 0))
+    a.box((0, -0.18, 0), (1, 0.07, 1), "Lave", 0.02)  # lueur dans les joints
+    r = 0.2
+    for i in range(-3, 4):
+        for j in range(-3, 4):
+            x = i * r * 1.5
+            z = j * r * np.sqrt(3) + (i % 2) * r * np.sqrt(3) / 2
+            if abs(x) > 1.0 or abs(z) > 1.0:
+                continue
+            h = rng.uniform(0.0, 0.035)
+            ang = np.arange(6) / 6 * 2 * np.pi
+            pts = [(np.clip(x + 0.97 * r * np.cos(t), -1, 1), yy, np.clip(z + 0.97 * r * np.sin(t), -1, 1)) for t in ang for yy in (-0.12, h - 0.03)]
+            a.add(hull(pts), rng.choice(["Basalte", "Basalte2", "Basalte"]))
 
 
-@asset("Sol_Glace", "Sols", "Glace glissante avec reflets")
+@asset("Sol_Glace", "Sols", "Glace glissante : reflets, fissures, plaques de neige")
 def _(a):
     a.box((0, -0.125, 0), (1, 0.125, 1), "Glace", 0.05)
-    for _ in range(4):
+    for _ in range(5):
         x, z = rng.uniform(-0.7, 0.7, 2)
-        a.box((x, 0.001, z), (rng.uniform(0.1, 0.25), 0.004, 0.025), "Glace2", 0.002, R=rot(0, rng.uniform(20, 70), 0))
+        a.box((x, 0.001, z), (rng.uniform(0.1, 0.25), 0.004, 0.022), "Glace2", 0.002, R=rot(0, rng.uniform(20, 70), 0))
+    for _ in range(3):  # fissures
+        x, z = rng.uniform(-0.6, 0.6, 2)
+        for k in range(3):
+            a.box((x + 0.06 * k, 0.001, z + rng.uniform(-0.03, 0.03)), (0.05, 0.002, 0.004), "Eau", 0.001, R=rot(0, rng.uniform(-40, 40), 0))
+    for _ in range(3):
+        plaque(a, *rng.choice([-1, 1], 2) * rng.uniform(0.55, 0.85, 2), rng.uniform(0.12, 0.22), "Blanc", y=0.0, ep=0.02)
 
 
-@asset("Sol_Eau", "Sols", "Bassin d'eau peu profonde avec rebord")
+@asset("Sol_Eau", "Sols", "Bassin d'eau avec nénuphars, galets au fond et rebord")
 def _(a):
     a.box((0, -0.2, 0), (1, 0.05, 1), "Pierre3", 0.02)
+    for _ in range(6):
+        caillou(a, *rng.uniform(-0.7, 0.7, 2), rng.uniform(0.03, 0.05), "Pierre2", y=-0.15)
     a.box((0, -0.09, 0), (0.85, 0.02, 0.85), "Eau", 0.01)
-    for _ in range(3):
+    for _ in range(4):
         x, z = rng.uniform(-0.6, 0.6, 2)
-        a.box((x, -0.068, z), (0.12, 0.003, 0.02), "Eau2", 0.002)
+        a.box((x, -0.068, z), (0.12, 0.003, 0.02), "Eau2", 0.002, R=rot(0, rng.uniform(0, 180), 0))
+    for (x, z) in ((-0.35, 0.3), (0.4, -0.25)):
+        nenuphar(a, x, z, y=-0.07)
     for s in (-1, 1):
         a.box((s * 0.925, -0.075, 0), (0.075, 0.075, 1), "Pierre", 0.02)
         a.box((0, -0.075, s * 0.925), (0.85, 0.075, 0.075), "Pierre", 0.02)
+    for _ in range(3):
+        touffe(a, rng.choice([-0.93, 0.93]), rng.uniform(-0.9, 0.9), h=0.16, y=0.0)
 
 
 # ═════════════════════════════════════════════ STRUCTURES
@@ -451,6 +621,99 @@ def _(a):
     a.box((0, 0.1, 0), (0.2, 0.1, 0.2), "Pierre2", 0.02)
     a.box((0, 1.6, 0), (0.04, 1.5, 0.04), "Metal", 0.01)
     a.add(fix_winding(xf(cone(3, 0.35, 0.8), (1, 1, 0.08), rot(0, 0, -90), (0.04, 2.7, 0)), (0.4, 2.7, 0)), "Tuile")
+
+
+# ═════════════════════════════════════════════ FLEURS ET VÉGÉTATION
+@asset("Fleurs_Marguerites", "Fleurs", "Touffe de marguerites (~0,3 m)")
+def _(a):
+    for _ in range(5):
+        touffe(a, *rng.uniform(-0.2, 0.2, 2), h=0.12)
+    for _ in range(7):
+        fleur(a, *rng.uniform(-0.22, 0.22, 2), h=rng.uniform(0.18, 0.3), coul="Blanc", coeur="Jaune")
+
+
+@asset("Fleurs_Tulipes", "Fleurs", "Bouquet de tulipes multicolores (~0,35 m)")
+def _(a):
+    for _ in range(3):
+        touffe(a, *rng.uniform(-0.15, 0.15, 2), h=0.1)
+    for _ in range(7):
+        tulipe(a, *rng.uniform(-0.2, 0.2, 2), h=rng.uniform(0.22, 0.32), coul=rng.choice(["Tuile", "Jaune", "Fleur", "Violet"]))
+
+
+@asset("Fleurs_Coquelicots", "Fleurs", "Coquelicots rouges dans les herbes hautes")
+def _(a):
+    for _ in range(6):
+        touffe(a, *rng.uniform(-0.25, 0.25, 2), h=0.22)
+    for _ in range(6):
+        fleur(a, *rng.uniform(-0.25, 0.25, 2), h=rng.uniform(0.25, 0.4), coul="Champi", coeur="Basalte", taille=1.2)
+
+
+@asset("Fleurs_Bleuets", "Fleurs", "Petites fleurs bleues et violettes en coussin")
+def _(a):
+    for c, h in (((0, 0.06, 0), (0.22, 0.06, 0.2)), ((0.15, 0.05, 0.12), (0.12, 0.05, 0.12))):
+        a.box(c, h, "Feuille2", 0.04, R=rot(0, rng.uniform(0, 45), 0))
+    for _ in range(10):
+        x, z = rng.uniform(-0.22, 0.25, 2)
+        a.box((x, 0.12 + rng.uniform(0, 0.03), z), (0.025, 0.012, 0.025), rng.choice(["Bleuet", "Violet"]), 0.008, R=rot(0, 45, 0))
+
+
+@asset("Tournesol", "Fleurs", "Grand tournesol (~1,4 m)")
+def _(a):
+    a.box((0, 0.65, 0), (0.025, 0.65, 0.025), "Herbe2", 0.008)
+    for y, sgn in ((0.4, 1), (0.75, -1)):
+        a.box((sgn * 0.1, y, 0), (0.1, 0.012, 0.05), "Feuille", 0.008, R=rot(0, 0, sgn * 20))
+    c = np.array([0, 1.32, 0.02])
+    R = rot(-25, 0, 0)
+    for k in range(10):
+        an = k * 36
+        Rk = R @ rot(0, 0, an)
+        a.box(c + Rk @ np.array([0.13, 0, 0]), (0.07, 0.03, 0.012), "Jaune", 0.008, R=Rk)
+    a.box(c + R @ np.array([0, 0, 0.012]), (0.08, 0.08, 0.02), "Tronc", 0.02, R=R @ rot(0, 0, 22.5))
+
+
+@asset("Herbes_Hautes", "Fleurs", "Herbes hautes et roseaux (~0,7 m)")
+def _(a):
+    for _ in range(9):
+        x, z = rng.uniform(-0.25, 0.25, 2)
+        h = rng.uniform(0.35, 0.7)
+        a.add(fix_winding(xf(cone(4, 0.03, h), (1, 1, 1), rot(rng.uniform(-14, 14), rng.uniform(0, 90), rng.uniform(-14, 14)), (x, 0, z)), (x, h * 0.3, z)), rng.choice(["Herbe", "Herbe2"]))
+    for _ in range(3):
+        x, z = rng.uniform(-0.2, 0.2, 2)
+        h = rng.uniform(0.6, 0.85)
+        a.box((x, h / 2, z), (0.008, h / 2, 0.008), "Herbe2", 0.002)
+        a.box((x, h + 0.05, z), (0.02, 0.06, 0.02), "Tronc", 0.008)
+
+
+@asset("Parterre_Fleurs", "Fleurs", "Parterre 2 x 1 m bordé de pierres, plein de fleurs")
+def _(a):
+    for s in (-1, 1):
+        a.box((s * 0.97, 0.06, 0), (0.05, 0.06, 0.5), "Pierre", 0.02)
+        a.box((0, 0.06, s * 0.47), (0.92, 0.06, 0.05), "Pierre", 0.02)
+    a.box((0, 0.05, 0), (0.92, 0.05, 0.42), "Terre2", 0.01)
+    for _ in range(8):
+        touffe(a, rng.uniform(-0.85, 0.85), rng.uniform(-0.35, 0.35), h=0.12, y=0.1)
+    for i, x in enumerate(np.linspace(-0.8, 0.8, 9)):
+        z = rng.uniform(-0.3, 0.3)
+        if i % 3 == 0:
+            tulipe(a, x, z, h=0.25, coul=rng.choice(["Tuile", "Jaune", "Violet"]), y=0.1)
+        else:
+            fleur(a, x, z, h=rng.uniform(0.15, 0.25), coul=rng.choice(["Fleur", "Blanc", "Orange", "Bleuet"]), y=0.1)
+
+
+@asset("Nenuphars", "Fleurs", "Trois nénuphars dont deux fleuris (à poser sur Sol_Eau)")
+def _(a):
+    for (x, z, f) in ((0, 0, True), (0.3, 0.12, False), (-0.15, 0.3, True)):
+        nenuphar(a, x, z, y=0.0, r=rng.uniform(0.11, 0.15), fleurie=f)
+
+
+@asset("Bordure_Fleurie", "Fleurs", "Bande de fleurs 2 m pour longer un mur ou un chemin")
+def _(a):
+    a.box((0, 0.03, 0), (1.0, 0.03, 0.15), "Feuille2", 0.02)
+    for x in np.linspace(-0.9, 0.9, 12):
+        z = rng.uniform(-0.08, 0.08)
+        touffe(a, x, z, h=0.12, y=0.04)
+        if rng.random() < 0.7:
+            fleur(a, x + 0.04, z, h=rng.uniform(0.15, 0.25), coul=rng.choice(["Fleur", "Blanc", "Jaune", "Bleuet", "Orange"]), y=0.04)
 
 
 # ═════════════════════════════════════════════ export
