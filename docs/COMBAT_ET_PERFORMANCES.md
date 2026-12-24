@@ -43,6 +43,16 @@ du serveur, il reste caché et l'image le rejoint en douceur. L'image ne fait au
 - Un ennemi gelé pouvait continuer d'attaquer.
 - Plusieurs brûlures s'additionnaient sans limite.
 
+**Relecture du 2026-12-24** (bugs trouvés en relisant le code, corrigés, pas encore essayés dans Unity) :
+- Un boomerang bloqué derrière un mur au retour restait coincé, et son joueur n'avait plus d'arme : il traverse maintenant le décor après 0,35 s sans se rapprocher.
+- Un boomerang rapide pouvait sauter un mur fin, et gardait la vitesse de ses chocs jusqu'à la fin du vol.
+- En ligne, une parade faite à temps pouvait être refusée : le côté du coup était mesuré après le rebond.
+- Multi se divisait au profit du lanceur même après avoir été paré.
+- À la réapparition, on gardait la chute, l'élan et le gel de la vie d'avant.
+- Un lancer envoyé juste avant de mourir partait quand même.
+- Chez les clients, les livres flottaient trop haut.
+- Deux joueurs du même nom étaient confondus (victoire, éliminations) : le second devient « Joueur 2 ».
+
 ## Performances
 | Avant | Maintenant |
 |---|---|

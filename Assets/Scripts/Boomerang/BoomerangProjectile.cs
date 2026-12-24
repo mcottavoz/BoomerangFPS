@@ -258,6 +258,11 @@ namespace BoomerangFPS.Boomerang
             vitesse = Mathf.Min(vitesse * ReglesCombat.VitesseRenvoi, ReglesCombat.VitesseMax);
             aDejaRebondi = estSecondaire;
             tempsApresLancement = 0f;
+            if (traverse)
+            {
+                traverse = false;
+                foreach (Collider c in GetComponentsInChildren<Collider>()) c.isTrigger = false;
+            }
         }
 
         // ─────────────────────────────────────────────────────────
@@ -282,6 +287,8 @@ namespace BoomerangFPS.Boomerang
             rb.MoveRotation(rotationDelta * rb.rotation);
         }
 
+        private const float DureeAllerMax = 3f;
+
         private void MajPhaseAller()
         {
             PoserFlaques();
@@ -299,9 +306,11 @@ namespace BoomerangFPS.Boomerang
                 }
             }
 
-            if (Vector3.Distance(positionLancement, transform.position) >= distanceMax)
+            // DureeAllerMax : un aller qui n'avance plus (coincé entre deux caisses, chaos en rond) finit quand même
+            if (Vector3.Distance(positionLancement, transform.position) >= distanceMax || tempsApresLancement > DureeAllerMax)
             {
-                if (estMulti && !aDejaDivise)
+                // Renvoyé par une parade, il ne se divise pas : les morceaux frapperaient pour le lanceur, pas pour le pareur
+                if (estMulti && !aDejaDivise && attaquant == proprietaire)
                     SeDiviser();
                 else if (estSecondaire)
                     Reseau.Detruire(gameObject);
@@ -310,7 +319,7 @@ namespace BoomerangFPS.Boomerang
                 return;
             }
 
-            rb.MovePosition(rb.position + directionVol * vitesse * Time.fixedDeltaTime);
+            Avancer(vitesse);
         }
 
         private void MajPhaseRetour()
@@ -319,13 +328,67 @@ namespace BoomerangFPS.Boomerang
 
             if (proprietaire == null) { Reseau.Detruire(gameObject); return; }
 
-            Vector3 versJoueur = (proprietaire.position - transform.position).normalized;
-            directionVol = versJoueur;
+            // Vers la poitrine : la position d'un joueur est à ses pieds, le boomerang raclait le sol en arrivant
+            Vector3 main = proprietaire.position + Vector3.up * 0.9f;
+            directionVol = (main - transform.position).normalized;
 
-            rb.MovePosition(rb.position + directionVol * vitesse * multiplicateurVitesseRetour * facteurRetour * Time.fixedDeltaTime);
+            Avancer(vitesse * multiplicateurVitesseRetour * facteurRetour);
 
-            if (Vector3.Distance(transform.position, proprietaire.position) <= distanceRecuperation)
-                EtreRecupere();
+            float distance = Vector3.Distance(transform.position, main);
+            if (distance <= distanceRecuperation) EtreRecupere();
+            else SurveillerBlocage(distance);
+        }
+
+        /// <summary>
+        /// Un pas de vol. MovePosition déplace d'un coup (jusqu'à 1 m par pas pour un boomerang renvoyé) :
+        /// un mur fin pouvait être sauté. On s'arrête donc juste devant l'obstacle, et la collision a bien lieu.
+        /// </summary>
+        private void Avancer(float allure)
+        {
+            // Les chocs lui donnent une vitesse propre, que rien ne freine : elle s'ajouterait à la trajectoire jusqu'au bout
+            rb.linearVelocity = rb.angularVelocity = Vector3.zero;
+
+            float pas = allure * Time.fixedDeltaTime;
+            if (!traverse && Physics.Raycast(rb.position, directionVol, out RaycastHit mur, pas, Obstacles, QueryTriggerInteraction.Ignore)
+                && mur.collider.attachedRigidbody != rb && mur.collider.GetComponentInParent<Health>() == null)
+                pas = Mathf.Max(0f, mur.distance - 0.05f);
+            rb.MovePosition(rb.position + directionVol * pas);
+        }
+
+        /// <summary>Calques que le boomerang heurte vraiment (Project Settings > Physics). S'arrêter devant un autre le figerait.</summary>
+        private int Obstacles
+        {
+            get
+            {
+                if (obstacles != 0) return obstacles;
+                for (int i = 0; i < 32; i++)
+                    if (!Physics.GetIgnoreLayerCollision(gameObject.layer, i)) obstacles |= 1 << i;
+                return obstacles;
+            }
+        }
+        private int obstacles;
+
+        // ─── Retour bloqué par le décor ───
+        private const float PatienceBlocage = 0.35f;
+        private float meilleureDistance = float.MaxValue, dernierProgres;
+        private bool traverse;
+
+        /// <summary>
+        /// Le retour va tout droit vers son joueur. Si un mur l'en empêche, le boomerang finirait coincé et le joueur
+        /// n'aurait plus d'arme : après un court instant sans se rapprocher, il traverse le décor jusqu'à la main.
+        /// </summary>
+        private void SurveillerBlocage(float distance)
+        {
+            if (distance < meilleureDistance - 0.3f)
+            {
+                meilleureDistance = distance;
+                dernierProgres = Time.time;
+            }
+            else if (!traverse && Time.time - dernierProgres > PatienceBlocage)
+            {
+                traverse = true;
+                foreach (Collider c in GetComponentsInChildren<Collider>()) c.isTrigger = true;
+            }
         }
 
         /// <summary>
@@ -368,8 +431,10 @@ namespace BoomerangFPS.Boomerang
                 JoueurReseau joueur = cible.GetComponent<JoueurReseau>();
                 int coup = numeroCoup;
                 GameObject source = Attaquant;
-                if (joueur != null) joueur.Encaisser(() => Toucher(cible, joueur, source, coup));
-                else Toucher(cible, null, source, coup);
+                // D'où vient le coup, noté MAINTENANT : après le délai, le boomerang aura rebondi et volera dans l'autre sens
+                Vector3 provenance = rb.position - directionVol;
+                if (joueur != null) joueur.Encaisser(() => Toucher(cible, joueur, source, coup, provenance));
+                else Toucher(cible, null, source, coup, provenance);
                 if (this == null || numeroCoup != coup) return; // paré : déjà reparti dans l'autre sens
             }
 
@@ -433,13 +498,13 @@ namespace BoomerangFPS.Boomerang
         /// Serveur : applique un coup direct, sauf s'il est paré. Peut être appelé un peu après le contact :
         /// le boomerang a pu être détruit entre-temps (ramassé), le coup compte quand même.
         /// </summary>
-        private void Toucher(Health cible, JoueurReseau joueur, GameObject source, int coup)
+        private void Toucher(Health cible, JoueurReseau joueur, GameObject source, int coup, Vector3 provenance)
         {
             if (cible == null || !cible.EstEnVie) return;
             bool existe = this != null;
 
             Vector3 origine = source != null ? source.transform.position : cible.transform.position;
-            if (joueur != null && joueur.TenterParade(existe ? rb.position - directionVol : origine))
+            if (joueur != null && joueur.TenterParade(provenance))
             {
                 // Renvoyé vers celui qui l'a lancé, à hauteur de poitrine
                 if (existe && numeroCoup == coup)
@@ -541,6 +606,8 @@ namespace BoomerangFPS.Boomerang
         {
             if (phase != Phase.Aller) return;
             phase = Phase.Retour;
+            meilleureDistance = float.MaxValue;
+            dernierProgres = Time.time;
 
             // Après un renvoi, il revient à son propriétaire sans le blesser
             if (attaquant == proprietaire) return;

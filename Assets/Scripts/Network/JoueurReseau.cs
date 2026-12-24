@@ -91,10 +91,18 @@ namespace BoomerangFPS.Network
         private void CmdDefinirProfil(string nouveauPseudo, int nouvelleCouleur, int nouveauLook)
         {
             // Le serveur ne fait pas confiance au client : il nettoie les valeurs
-            pseudo = Game.ParametresJeu.NettoyerPseudo(nouveauPseudo);
+            pseudo = PseudoLibre(Game.ParametresJeu.NettoyerPseudo(nouveauPseudo));
             couleurIndex = Mathf.Clamp(nouvelleCouleur, 0, Game.ParametresJeu.Palette.Length - 1);
             codeLook = Game.Look.DepuisCode(nouveauLook).Code; // corrige les numéros impossibles
             name = $"Player [{pseudo}]";
+        }
+
+        /// <summary>Deux joueurs du même nom : « Joueur » puis « Joueur 2 ». Le fil des éliminations et la victoire s'affichent par nom.</summary>
+        private string PseudoLibre(string voulu)
+        {
+            string essai = voulu;
+            for (int n = 2; n < 20 && Tous.Exists(j => j != null && j != this && j.pseudo == essai); n++) essai = $"{voulu} {n}";
+            return essai;
         }
 
         // ─── Score (serveur) ───

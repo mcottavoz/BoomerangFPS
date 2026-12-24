@@ -47,10 +47,13 @@ namespace BoomerangFPS.Spells
 
         public SpellDatabase Database => spellDatabase;
 
+        // Dans Awake et pas Start : chez un client, Mirror déplace ensuite le livre là où il flotte sur le serveur,
+        // et le décalage de hauteur serait compté deux fois
+        private void Awake() => positionInitiale = transform.position + Vector3.up * 0.3f;
+
         private void Start()
         {
             transform.rotation = Quaternion.identity; // le livre tourne debout, face aux joueurs
-            positionInitiale = transform.position + Vector3.up * 0.3f;
             transform.position = positionInitiale;
 
             if (Reseau.AAutorite(this))

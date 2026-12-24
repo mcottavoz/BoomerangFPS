@@ -165,6 +165,9 @@ namespace BoomerangFPS.Boomerang
 
         private void Update()
         {
+            // Serveur : le boomerang a disparu sans revenir (détruit par autre chose) : on le rend, sinon plus aucun lancer possible
+            if (boomerangsEnVol > 0 && boomerangEnVol == null && Reseau.AAutorite(this)) AuBoomerangRecupere();
+
             bool enVol = EnVolAffiche;
             if (volAvant && !enVol && Reseau.EstControleIci(this)) SurRetourEnMain();
             volAvant = enVol;
@@ -400,6 +403,7 @@ namespace BoomerangFPS.Boomerang
 
         private void ExecuterMelee(Vector3 origine, Vector3 direction)
         {
+            if (TryGetComponent(out Health vie) && !vie.EstEnVie) return;
             origine = ValiderPoint(origine);
             direction = direction.sqrMagnitude > 0.001f ? direction.normalized : transform.forward;
 
@@ -434,6 +438,7 @@ namespace BoomerangFPS.Boomerang
         {
             if (prefabBoomerang == null) return false;
             if (Time.time < prochainLancer) return false;
+            if (TryGetComponent(out Health vie) && !vie.EstEnVie) return false; // un ordre parti juste avant de mourir
             if (BoomerangEnVol) return false; // déjà en vol : le serveur a le dernier mot
 
             prochainLancer = Time.time + delaiEntreActions * 0.8f;

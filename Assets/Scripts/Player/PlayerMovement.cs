@@ -111,6 +111,13 @@ namespace BoomerangFPS.Player
             finRalentissement = Mathf.Max(finRalentissement, Time.time + duree);
         }
 
+        /// <summary>Réapparition : plus de chute, d'élan ni de gel de la vie d'avant.</summary>
+        public void Reinitialiser()
+        {
+            velociteVerticale = elan = Vector3.zero;
+            finRalentissement = finImpulsion = -1f;
+        }
+
         private void Awake()
         {
             characterController = GetComponent<CharacterController>();

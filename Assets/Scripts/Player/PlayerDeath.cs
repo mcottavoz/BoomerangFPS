@@ -129,7 +129,11 @@ namespace BoomerangFPS.Player
             transform.SetPositionAndRotation(position, rotation);
             if (cc != null) cc.enabled = true;
 
-            if (scriptMouvement != null) scriptMouvement.enabled = true;
+            if (scriptMouvement != null)
+            {
+                scriptMouvement.Reinitialiser();
+                scriptMouvement.enabled = true;
+            }
             if (scriptLancer != null) scriptLancer.enabled = true;
             PlayerLook look = GetComponent<PlayerLook>();
             if (look != null) look.enabled = true;

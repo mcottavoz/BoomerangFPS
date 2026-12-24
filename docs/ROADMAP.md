@@ -29,6 +29,8 @@ Règles, gains et points à vérifier dans Unity : `COMBAT_ET_PERFORMANCES.md`.
 **À faire dans Unity :**
 1. Ouvrir le projet, laisser glTFast s'installer et les .glb s'importer. La Console ne doit pas avoir d'erreur rouge.
 2. **BoomerangFPS → Configurer le projet** : crée les scènes Le Jardin, Le Temple gelé et Le Marché (les anciennes sont gardées).
+   Puis **BoomerangFPS → Vérifier le projet** : contrôle les modèles, animations, sons, prefabs, calques et scènes sans rien modifier.
+   S'il manque quelque chose, la liste est dans la Console et déjà copiée dans le presse-papiers.
 3. Menu → Jouer : changer de personnage, couleurs, tenue, boomerang, puis Solo dans Le Jardin.
 4. Vérifier : bras à la première personne, livres, icônes du HUD, sons, sens des arènes (décor et murs invisibles alignés).
 5. Test à 2 : l'autre joueur voit le bon look, les accessoires des sorts et l'animation étourdi.

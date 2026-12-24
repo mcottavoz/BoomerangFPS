@@ -120,7 +120,7 @@ for p in nouveaux:
 dossiers.add('Scripts/Combat')
 for d in dossiers:
     meta(d,"folderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n"+FIN)
-for s in ('Game/CataloguePersonnages','Game/AssembleurPersonnage','Game/SonsJeu','Player/ApparencePersonnage','Player/BrasPremierePersonne','UI/ApercuPersonnageMenu','Boomerang/ApparenceBoomerang','Spells/VisuelsSpells','Editor/PlansDecor','Game/Journal','Combat/ReglesCombat','Combat/ZonesAuSol','Combat/CombatJoueur','Combat/SecousseCamera','Network/JoueurReseau.Combat','Network/SteamBoomerang','Boomerang/BoomerangPredit'):
+for s in ('Game/CataloguePersonnages','Game/AssembleurPersonnage','Game/SonsJeu','Player/ApparencePersonnage','Player/BrasPremierePersonne','UI/ApercuPersonnageMenu','Boomerang/ApparenceBoomerang','Spells/VisuelsSpells','Editor/PlansDecor','Game/Journal','Combat/ReglesCombat','Combat/ZonesAuSol','Combat/CombatJoueur','Combat/SecousseCamera','Network/JoueurReseau.Combat','Network/SteamBoomerang','Boomerang/BoomerangPredit','Editor/VerifierProjet'):
     p=f'Scripts/{s}.cs'; assert os.path.exists(A+p),p
     meta(p,"MonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n"+FIN)
 L={'BoomerangExplosif':'Explosif','BoomerangFeu':'Feu','Bouclier':'Bouclier','Glace':'Glace','Inversion':'Inversion','Lenteur':'Lenteur','MultiBoomerang':'Multi','Telekinesie':'Telekinesie'}
