@@ -104,9 +104,29 @@ namespace BoomerangFPS.Game
         public static Texture2D ChargerPalette(int personnage, int variante) =>
             variante <= 0 ? null : Resources.Load<Texture2D>($"Palettes/{Get(personnage).Fichier}_{variante}");
 
+        // Modèles déjà chargés : Resources.Load refait une recherche par nom à chaque appel (chaque lancer, chaque livre)
+        private static readonly System.Collections.Generic.Dictionary<string, GameObject> modeles = new System.Collections.Generic.Dictionary<string, GameObject>();
+
+        /// <summary>
+        /// Charge à l'avance les boomerangs de tout le monde, un par image : pas d'à-coup au premier lancer de chacun.
+        /// </summary>
+        public static System.Collections.IEnumerator Precharger()
+        {
+            foreach (Fiche f in Tous)
+                foreach (string chemin in new[] { "Boomerangs/" + f.FichierBoomerang, "Boomerangs/" + f.FichierBoomerang + "_Sorts" })
+                {
+                    if (modeles.TryGetValue(chemin, out GameObject deja) && deja != null) continue;
+                    ResourceRequest r = Resources.LoadAsync<GameObject>(chemin);
+                    yield return r;
+                    if (r.asset is GameObject go) modeles[chemin] = go;
+                }
+        }
+
         private static GameObject Charger(string chemin)
         {
-            var go = Resources.Load<GameObject>(chemin);
+            if (modeles.TryGetValue(chemin, out GameObject go) && go != null) return go;
+            go = Resources.Load<GameObject>(chemin);
+            modeles[chemin] = go;
             if (go == null) Debug.LogWarning($"⚠️ Modèle introuvable : Resources/{chemin}.glb (le package glTFast est-il installé ?)");
             return go;
         }

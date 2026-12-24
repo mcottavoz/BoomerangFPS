@@ -54,10 +54,13 @@ namespace BoomerangFPS.Game
             }
         }
 
+        private static MaterialPropertyBlock blocTeinte; // réutilisé : la teinte peut changer à chaque image
+
         /// <summary>Teinte passagère (éclair rouge quand on est touché). Blanc = couleurs normales.</summary>
         public static void Teinter(Renderer[] rendus, Color teinte)
         {
-            var bloc = new MaterialPropertyBlock();
+            blocTeinte ??= new MaterialPropertyBlock();
+            MaterialPropertyBlock bloc = blocTeinte;
             foreach (Renderer r in rendus)
             {
                 if (r == null) continue;

@@ -19,7 +19,7 @@ namespace BoomerangFPS.Game
 
         private static SonsJeu instance;
         private static readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
-        private static readonly Dictionary<string, float> derniers = new Dictionary<string, float>();
+        private static readonly Dictionary<(string, int, int), float> derniers = new Dictionary<(string, int, int), float>();
 
         private readonly AudioSource[] voix = new AudioSource[NombreVoix];
         private int suivante;
@@ -47,13 +47,12 @@ namespace BoomerangFPS.Game
         public static void Jouer(string nom, Vector3 position, float volume = 1f)
         {
             // Même son au même moment à deux endroits différents : on garde les deux
-            string cle = nom + Mathf.RoundToInt(position.x / 2f) + "," + Mathf.RoundToInt(position.z / 2f);
-            if (instance != null && Autorise(cle)) instance.Lire(nom, position, volume, true);
+            if (instance != null && Autorise((nom, Mathf.RoundToInt(position.x / 2f), Mathf.RoundToInt(position.z / 2f)))) instance.Lire(nom, position, volume, true);
         }
 
         public static void Jouer2D(string nom, float volume = 1f)
         {
-            if (instance != null && Autorise(nom)) instance.Lire(nom, Vector3.zero, volume, false);
+            if (instance != null && Autorise((nom, int.MinValue, 0))) instance.Lire(nom, Vector3.zero, volume, false);
         }
 
         /// <summary>Son en boucle qui suit un objet et s'arrête quand il est détruit.</summary>
@@ -84,7 +83,7 @@ namespace BoomerangFPS.Game
 
         // ─────────────────────────────────────────────────────────
 
-        private static bool Autorise(string cle)
+        private static bool Autorise((string, int, int) cle)
         {
             float t = Time.unscaledTime;
             if (derniers.TryGetValue(cle, out float avant) && t - avant < EcartMinimum && t >= avant) return false;
@@ -129,6 +128,28 @@ namespace BoomerangFPS.Game
             musiqueA.volume = musiqueB.volume = 0f;
             charge.ignoreListenerPause = musiqueA.ignoreListenerPause = musiqueB.ignoreListenerPause = true;
         }
+
+        /// <summary>
+        /// Charge tous les sons au lancement, un par un. Sinon, chacun était lu sur le disque la première fois
+        /// qu'il servait : un à-coup au premier lancer, à la première explosion...
+        /// </summary>
+        private System.Collections.IEnumerator Start()
+        {
+            foreach (string nom in ACharger)
+            {
+                ResourceRequest r = Resources.LoadAsync<AudioClip>("Sons/" + nom);
+                yield return r;
+                if (r.asset is AudioClip c) clips[nom] = c;
+            }
+        }
+
+        private static readonly string[] ACharger =
+        {
+            "Lancer", "Vol", "Rattraper", "RattraperParfait", "Charge", "Rebond", "Impact", "Elimination", "Melee", "Parade", "Esquive",
+            "Feu", "Explosion", "Gel", "BrisGlace", "Division", "Telekinesie", "BouclierOn", "BouclierCasse", "Malus",
+            "LivreApparait", "LivreRamasse", "Tremplin", "Portail", "Pics", "Ecraseur", "Saut", "Atterrissage", "Pas1", "Pas2", "Pas3",
+            "Degats", "Mort", "Reapparition", "MusiqueCombat", "MusiqueTension",
+        };
 
         private void OnEnable() => EvenementsJeu.ToucheLocal += SurTouche;
         private void OnDisable() => EvenementsJeu.ToucheLocal -= SurTouche;

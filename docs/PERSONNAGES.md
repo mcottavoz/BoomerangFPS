@@ -43,8 +43,6 @@ Tenues : casquette, couronne, haut-de-forme, chapeau de paille, lunettes de sole
 - `BrasPremierePersonne` (ajouté tout seul à la caméra du joueur local) : le bras. `Charge` suit la jauge de charge.
 - `ApparenceBoomerang` + `VisuelsSpells` : modèle du projectile et accessoires des spells, en vol et en main.
 
-Les animations **Parade** et **Esquive** existent mais ne sont pas utilisées : ces mécaniques ne sont pas codées.
-
 ## Import dans Unity
 Le package **glTFast** (`com.unity.cloud.gltfast`, dans le manifest) importe les .glb. Les `.meta` sont fournis avec
 *Animation Method = Legacy* : il n'y a rien à régler. Si un personnage reste figé, vérifier ce réglage dans l'Inspector du .glb.
@@ -56,6 +54,7 @@ Dans `Outils/GenerateurPersonnages` (Python : numpy, scipy, pillow ; ffmpeg pour
 |---|---|
 | `persos.py` | personnages et palettes |
 | `boomerangs.py` | boomerangs et accessoires de sorts |
+| `effets.py` | bouclier |
 | `extras.py` | bras à la première personne et tenues |
 | `livres.py` | livres de sorts et emblèmes |
 | `kit.py`, puis `arenes.py` | décor, puis plans d'arènes |

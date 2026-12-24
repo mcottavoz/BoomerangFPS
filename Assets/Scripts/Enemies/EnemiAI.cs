@@ -59,6 +59,17 @@ namespace BoomerangFPS
         private const float intervalleDestination = 0.2f;
         private Vector3 pointPatrouille;
 
+        // Gel et lenteur (serveur)
+        private float multiplicateur = 1f, finRalenti = -1f;
+        private bool Fige => Time.time < finRalenti && multiplicateur <= 0f;
+        private float Allure => Time.time < finRalenti ? multiplicateur : 1f;
+
+        public void Ralentir(float nouveau, float duree)
+        {
+            multiplicateur = Time.time < finRalenti ? Mathf.Min(multiplicateur, nouveau) : nouveau;
+            finRalenti = Mathf.Max(finRalenti, Time.time + duree);
+        }
+
         private void Awake()
         {
             agent = GetComponent<NavMeshAgent>();
@@ -104,6 +115,9 @@ namespace BoomerangFPS
         {
             if (!health.EstEnVie) return;
 
+            if (agent.isActiveAndEnabled && agent.isStopped != Fige) agent.isStopped = Fige;
+            if (Fige) return; // gelé : ni déplacement, ni attaque
+
             timerRechercheJoueur += Time.deltaTime;
             if (timerRechercheJoueur >= 0.5f)
             {
@@ -130,7 +144,7 @@ namespace BoomerangFPS
 
         private void MajPatrouille(float dist)
         {
-            agent.speed = vitessePatrouille;
+            agent.speed = vitessePatrouille * Allure;
 
             if (joueur != null && dist <= rayonDetection)
             {
@@ -170,7 +184,7 @@ namespace BoomerangFPS
 
         private void MajPoursuite(float dist)
         {
-            agent.speed = vitessePoursuite;
+            agent.speed = vitessePoursuite * Allure;
 
             if (joueur == null || dist > rayonPerteDeSight)
             {
@@ -223,7 +237,7 @@ namespace BoomerangFPS
             if (healthJoueur != null && healthJoueur.EstEnVie)
             {
                 healthJoueur.RecevoirDegats(degatsAttaque, gameObject);
-                Debug.Log($"🤖 {gameObject.name} attaque le joueur pour {degatsAttaque} dégâts !");
+                Journal.Log($"🤖 {gameObject.name} attaque le joueur pour {degatsAttaque} dégâts !");
             }
         }
 

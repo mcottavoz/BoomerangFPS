@@ -130,7 +130,7 @@ const SPELLS = [
   { f: 'Explosif', nom: 'Boomerang explosif', d: "Explosion de 4 m de rayon à l'impact.", a: 'Explosif', c: '#ff4a22' },
   { f: 'Glace', nom: 'Boomerang de glace', d: 'Laisse une traînée gelée qui fige les ennemis.', a: 'Glace', c: '#7fd0ff' },
   { f: 'Multi', nom: 'Multi-boomerang', d: 'Se divise en 3 boomerangs en bout de course.', a: 'Multi', c: '#27e0e0' },
-  { f: 'Telekinesie', nom: 'Télékinésie', d: 'Rappelle tout de suite le boomerang en vol.', c: '#a45cff' },
+  { f: 'Telekinesie', nom: 'Télékinésie', d: 'Touche E : rappelle le boomerang en plein vol.', c: '#a45cff' },
   { f: 'Bouclier', nom: 'Bouclier', d: 'Absorbe le prochain coup reçu.', c: '#4aa8ff' },
   { f: 'Inversion', nom: 'Inversion', d: 'Malus : le prochain lancer part à l’envers.', malus: 1, c: '#ff3d86' },
   { f: 'Lenteur', nom: 'Malédiction de lenteur', d: 'Malus : tu marches à 40 % pendant 5 s.', malus: 1, c: '#7ea02c' }];

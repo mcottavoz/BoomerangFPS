@@ -124,6 +124,7 @@ namespace BoomerangFPS.Network
             base.OnStartClient();
             NetworkClient.ReplaceHandler<MessageEffet>(EffetsReseau.SurMessage);
             NetworkClient.ReplaceHandler<MessageElimination>(MessagesJeu.SurElimination);
+            NetworkClient.ReplaceHandler<Combat.MessageZone>(Combat.ZonesAuSol.SurMessage);
         }
 
         public override void OnClientDisconnect()
@@ -175,12 +176,12 @@ namespace BoomerangFPS.Network
 
             if (NomDeScene(sceneActuelle) == NomDeScene(nm.sceneLobby))
             {
-                Debug.Log("🧪 Lancement direct du Lobby : host ouvert aux autres joueurs.");
+                Journal.Log("🧪 Lancement direct du Lobby : host ouvert aux autres joueurs.");
                 nm.Heberger();
             }
             else
             {
-                Debug.Log("🧪 Lancement direct d'une arène : partie solo.");
+                Journal.Log("🧪 Lancement direct d'une arène : partie solo.");
                 nm.LancerSolo(sceneActuelle);
             }
         }

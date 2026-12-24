@@ -135,7 +135,7 @@ namespace BoomerangFPS.EditorTools
             var rapport = new StringBuilder();
             var avertissements = new List<string>();
             Generer(true, rapport, avertissements);
-            Debug.Log("Arènes régénérées :\n" + rapport);
+            Journal.Log("Arènes régénérées :\n" + rapport);
 
             // Puis la configuration complète (lobby, NetworkManager, scènes du build)
             Phase2ConfigurerFlux.Executer();

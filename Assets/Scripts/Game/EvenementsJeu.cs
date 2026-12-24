@@ -32,6 +32,10 @@ namespace BoomerangFPS.Game
         /// <summary>Grand message au centre de l'écran.</summary>
         public static event Action<string, Color> Annonce;
 
+        /// <summary>Petit message sous le viseur (parade, rattrapage parfait, série...).</summary>
+        public static event Action<string, Color> Combat;
+
+        public static void SignalerCombat(string texte, Color couleur) => Combat?.Invoke(texte, couleur);
         public static void SignalerDegatsRecus(Vector3 source, float montant) => DegatsRecusLocal?.Invoke(source, montant);
         public static void SignalerTouche(bool elimine) => ToucheLocal?.Invoke(elimine);
         public static void SignalerElimination(InfosElimination infos) => Elimination?.Invoke(infos);
@@ -45,6 +49,7 @@ namespace BoomerangFPS.Game
             ToucheLocal = null;
             Elimination = null;
             Annonce = null;
+            Combat = null;
         }
     }
 }

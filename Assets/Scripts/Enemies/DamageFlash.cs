@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 
 namespace BoomerangFPS
@@ -17,52 +16,47 @@ namespace BoomerangFPS
         [Tooltip("Durée du flash en secondes")]
         [SerializeField] private float dureeFlash = 0.15f;
 
-        // === Références ===
         private Health health;
         private Renderer[] renderers;
-        private Color[] couleursOriginales;
-        private Coroutine flashEnCours;
+        private MaterialPropertyBlock rouge;
+        private float finFlash = -1f;
 
         private void Awake()
         {
             health = GetComponent<Health>();
-
-            // Récupère tous les renderers de l'objet et ses enfants
             renderers = GetComponentsInChildren<Renderer>();
 
-            // Mémorise les couleurs originales de chaque renderer
-            couleursOriginales = new Color[renderers.Length];
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                couleursOriginales[i] = renderers[i].material.color;
-            }
+            // Un MaterialPropertyBlock change la couleur sans dupliquer le matériau.
+            // (Avant, r.material créait une copie par objet : autant de matériaux à dessiner séparément.)
+            rouge = new MaterialPropertyBlock();
+            rouge.SetColor("_BaseColor", couleurFlash);
+            rouge.SetColor("_Color", couleurFlash);
 
-            // S'abonne à l'événement de dégâts
             health.surDegats.AddListener(SurDegats);
         }
 
         private void SurDegats(float pvRestants)
         {
-            // Arrête un flash en cours si il y en a un
-            if (flashEnCours != null)
-                StopCoroutine(flashEnCours);
-
-            flashEnCours = StartCoroutine(AnimationFlash());
+            if (renderers.Length == 0 || !renderers[0].enabled) return; // cubes masqués : ApparencePersonnage a son propre éclair
+            finFlash = Time.time + dureeFlash;
+            foreach (Renderer r in renderers)
+                if (r != null) r.SetPropertyBlock(rouge);
         }
 
-        private IEnumerator AnimationFlash()
+        private void Update()
         {
-            // Applique la couleur flash
+            if (finFlash < 0f || Time.time < finFlash) return;
+            Restaurer();
+        }
+
+        private void OnDisable() => Restaurer();
+
+        private void Restaurer()
+        {
+            if (finFlash < 0f) return;
+            finFlash = -1f;
             foreach (Renderer r in renderers)
-                r.material.color = couleurFlash;
-
-            yield return new WaitForSeconds(dureeFlash);
-
-            // Restaure les couleurs originales
-            for (int i = 0; i < renderers.Length; i++)
-                renderers[i].material.color = couleursOriginales[i];
-
-            flashEnCours = null;
+                if (r != null) r.SetPropertyBlock(null); // retour au matériau d'origine
         }
     }
 }

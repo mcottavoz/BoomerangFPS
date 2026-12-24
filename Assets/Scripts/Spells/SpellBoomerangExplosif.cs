@@ -17,8 +17,14 @@ namespace BoomerangFPS.Spells
             if (launcher != null)
             {
                 launcher.ActiverModeExplosif(rayonExplosion, degatsExplosion, prefabExplosion);
-                Debug.Log("💥 Boomerang explosif activé !");
+                Journal.Log("💥 Boomerang explosif activé !");
             }
+        }
+
+        public override void Desactiver(GameObject joueur)
+        {
+            base.Desactiver(joueur);
+            if (joueur.TryGetComponent(out BoomerangLauncher launcher)) launcher.DesactiverModeExplosif();
         }
     }
 }

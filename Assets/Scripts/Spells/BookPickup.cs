@@ -84,7 +84,7 @@ namespace BoomerangFPS.Spells
             AppliquerCouleur();
 
             if (spellContenu != null)
-                Debug.Log($"📖 Livre généré : {spellContenu.nomSpell} ({spellContenu.type})");
+                Journal.Log($"📖 Livre généré : {spellContenu.nomSpell} ({spellContenu.type})");
         }
 
         private void OnTriggerEnter(Collider other)

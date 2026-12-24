@@ -21,6 +21,14 @@ namespace BoomerangFPS.Arena
 
         private Vector3 depart;
 
+        /// <summary>Plateformes présentes : les joueurs ne cherchent sous leurs pieds que s'il y en a.</summary>
+        public static int Nombre { get; private set; }
+        private void OnEnable() => Nombre++;
+        private void OnDisable() => Nombre--;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ReinitialiserStatiques() => Nombre = 0;
+
         /// <summary>Mouvement de la plateforme pendant cette frame (à appliquer aux passagers).</summary>
         public Vector3 Deplacement { get; private set; }
 

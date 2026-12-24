@@ -6,7 +6,7 @@ sa=lambda s:unicodedata.normalize('NFKD',s).encode('ascii','ignore').decode()
 nouveaux=[]
 def pose(src,dst):
     os.makedirs(os.path.dirname(A+dst),exist_ok=True); shutil.copyfile(src,A+dst); nouveaux.append(dst)
-for d,o in (('Personnages','Resources/Personnages'),('Boomerangs','Resources/Boomerangs'),('BrasFPS','Resources/BrasFPS'),('Tenues','Resources/Tenues'),('Palettes','Resources/Palettes'),('Livres','Resources/Livres'),('Sons','Resources/Sons'),('Icones','Art/IconesSorts')):
+for d,o in (('Personnages','Resources/Personnages'),('Boomerangs','Resources/Boomerangs'),('BrasFPS','Resources/BrasFPS'),('Tenues','Resources/Tenues'),('Palettes','Resources/Palettes'),('Livres','Resources/Livres'),('Effets','Resources/Effets'),('Sons','Resources/Sons'),('Icones','Art/IconesSorts')):
     for f in sorted(os.listdir(V+d)): pose(V+d+'/'+f,o+'/'+f)
 kit=json.load(open(V+'kit.json')); cat={k['nom']:sa(k['cat']) for k in kit}
 shutil.rmtree(A+'Art/KitDecor')
@@ -115,9 +115,10 @@ for p in nouveaux:
     meta(p, GLB if e=='glb' else TEX('IconesSorts' in p) if e=='png' else SON('Musique' in p) if e in('wav','ogg') else "TextScriptImporter:\n  externalObjects: {}\n"+FIN)
     d=os.path.dirname(p)
     while d not in('Resources','Art','Data',''): dossiers.add(d); d=os.path.dirname(d)
+dossiers.add('Scripts/Combat')
 for d in dossiers:
     meta(d,"folderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n"+FIN)
-for s in ('Game/CataloguePersonnages','Game/AssembleurPersonnage','Game/SonsJeu','Player/ApparencePersonnage','Player/BrasPremierePersonne','UI/ApercuPersonnageMenu','Boomerang/ApparenceBoomerang','Spells/VisuelsSpells','Editor/PlansDecor'):
+for s in ('Game/CataloguePersonnages','Game/AssembleurPersonnage','Game/SonsJeu','Player/ApparencePersonnage','Player/BrasPremierePersonne','UI/ApercuPersonnageMenu','Boomerang/ApparenceBoomerang','Spells/VisuelsSpells','Editor/PlansDecor','Game/Journal','Combat/ReglesCombat','Combat/ZonesAuSol','Combat/CombatJoueur','Combat/SecousseCamera','Network/JoueurReseau.Combat'):
     p=f'Scripts/{s}.cs'; assert os.path.exists(A+p),p
     meta(p,"MonoImporter:\n  externalObjects: {}\n  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n"+FIN)
 L={'BoomerangExplosif':'Explosif','BoomerangFeu':'Feu','Bouclier':'Bouclier','Glace':'Glace','Inversion':'Inversion','Lenteur':'Lenteur','MultiBoomerang':'Multi','Telekinesie':'Telekinesie'}

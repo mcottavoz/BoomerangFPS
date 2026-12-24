@@ -14,7 +14,7 @@ namespace BoomerangFPS.UI
     {
         public static RectTransform Construire(Transform parent, UnityAction retour)
         {
-            RectTransform p = ConstructeurUI.Panneau(parent, "PanneauOptions", new Vector2(660, 652));
+            RectTransform p = ConstructeurUI.Panneau(parent, "PanneauOptions", new Vector2(660, 760));
             ConstructeurUI.Texte(p, "OPTIONS", 38, FontStyle.Bold, TextAnchor.MiddleCenter, 54);
 
             ConstructeurUI.Section(p, "Son et contrôles");
@@ -30,6 +30,9 @@ namespace BoomerangFPS.UI
                                    v => ParametresJeu.Fov = v, v => $"{Mathf.RoundToInt(v)}°");
             ConstructeurUI.Liste(p, "Qualité graphique", QualitySettings.names.ToList(),
                                  ParametresJeu.Qualite, v => ParametresJeu.Qualite = v);
+            ConstructeurUI.Liste(p, "Images par seconde", ParametresJeu.LimitesImages.Select(n => n > 0 ? n.ToString() : "Sans limite").ToList(),
+                                 Mathf.Max(0, System.Array.IndexOf(ParametresJeu.LimitesImages, ParametresJeu.ImagesMax)), v => ParametresJeu.ImagesMax = ParametresJeu.LimitesImages[v]);
+            ConstructeurUI.Case(p, "Secousses de la caméra", ParametresJeu.Secousses, v => ParametresJeu.Secousses = v);
             ConstructeurUI.Case(p, "Plein écran", ParametresJeu.PleinEcran, v => ParametresJeu.PleinEcran = v);
 
             ConstructeurUI.Espace(p, 6);

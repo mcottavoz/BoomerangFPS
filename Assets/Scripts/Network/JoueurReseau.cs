@@ -17,7 +17,7 @@ namespace BoomerangFPS.Network
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-100)] // avant les scripts de contrôle
-    public class JoueurReseau : NetworkBehaviour
+    public partial class JoueurReseau : NetworkBehaviour
     {
         /// <summary>Le joueur contrôlé sur ce PC (null tant qu'il n'est pas apparu).</summary>
         public static JoueurReseau Local { get; private set; }
@@ -59,6 +59,7 @@ namespace BoomerangFPS.Network
             // Le modèle du personnage choisi remplace les cubes (rien à configurer dans le prefab)
             apparence = GetComponent<ApparencePersonnage>();
             if (apparence == null) apparence = gameObject.AddComponent<ApparencePersonnage>();
+            if (GetComponent<Combat.CombatJoueur>() == null) gameObject.AddComponent<Combat.CombatJoueur>();
         }
 
         private void OnEnable() => Tous.Add(this);
@@ -75,6 +76,7 @@ namespace BoomerangFPS.Network
             if (Reseau.EnLigne)
                 CmdDefinirProfil(Game.ParametresJeu.Pseudo, Game.ParametresJeu.Couleur, Game.ParametresJeu.Look.Code);
             apparence.MajVue(true);
+            StartCoroutine(Game.CataloguePersonnages.Precharger());
 
             SurJoueurLocalPret?.Invoke(this);
         }
@@ -96,7 +98,12 @@ namespace BoomerangFPS.Network
         }
 
         // ─── Score (serveur) ───
-        public void AjouterKill() { if (Reseau.AAutorite(this)) kills++; }
+        public void AjouterKill()
+        {
+            if (!Reseau.AAutorite(this)) return;
+            kills++;
+            if (health != null) health.Soigner(Combat.ReglesCombat.SoinParElimination); // récompense l'attaque
+        }
         public void AjouterMort() { if (Reseau.AAutorite(this)) morts++; }
 
         private void OnPseudoChange(string ancien, string nouveau) => SurProfilChange?.Invoke(this);
@@ -142,6 +149,7 @@ namespace BoomerangFPS.Network
         [ServerCallback]
         private void Update()
         {
+            MajEtatsCombat();
             if (Time.time < prochainPing || netIdentity == null || connectionToClient == null) return;
             prochainPing = Time.time + 1f;
             pingMs = Mathf.RoundToInt((float)(connectionToClient.rtt * 1000.0));
@@ -281,6 +289,15 @@ namespace BoomerangFPS.Network
         {
             var mouvement = GetComponent<PlayerMovement>();
             if (mouvement != null) mouvement.Ralentir(multiplicateur, duree);
+        }
+
+        /// <summary>Joueur avec le plus d'éliminations (à égalité : celui qui est mort le moins). Sans allocation : appelé souvent.</summary>
+        public static JoueurReseau EnTete()
+        {
+            JoueurReseau tete = null;
+            foreach (JoueurReseau j in Tous)
+                if (j != null && (tete == null || j.kills > tete.kills || (j.kills == tete.kills && j.morts < tete.morts))) tete = j;
+            return tete;
         }
 
         /// <summary>Joueur vivant le plus proche d'une position (null s'il n'y en a aucun).</summary>

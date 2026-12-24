@@ -22,6 +22,8 @@ namespace BoomerangFPS.Game
         private const string CleVariante = "Variante";
         private const string CleTenue = "Tenue";
         private const string CleMusique = "VolumeMusique";
+        private const string CleSecousses = "Secousses";
+        private const string CleImages = "ImagesMax";
 
         public const int LongueurMaxPseudo = 16;
 
@@ -77,6 +79,28 @@ namespace BoomerangFPS.Game
             get => PlayerPrefs.GetInt(ClePleinEcran, 1) == 1;
             set { PlayerPrefs.SetInt(ClePleinEcran, value ? 1 : 0); Screen.fullScreen = value; }
         }
+
+        /// <summary>Secousses de la caméra (à couper si elles gênent).</summary>
+        public static bool Secousses
+        {
+            get => PlayerPrefs.GetInt(CleSecousses, 1) == 1;
+            set => PlayerPrefs.SetInt(CleSecousses, value ? 1 : 0);
+        }
+
+        /// <summary>Limites d'images par seconde proposées (0 = sans limite).</summary>
+        public static readonly int[] LimitesImages = { 60, 90, 120, 144, 240, 0 };
+
+        /// <summary>
+        /// Limite d'images par seconde. Sans limite, la carte graphique tourne à fond pour rien : chaleur,
+        /// ventilateurs, et à-coups quand elle doit ralentir. Une cadence régulière est plus agréable.
+        /// </summary>
+        public static int ImagesMax
+        {
+            get => PlayerPrefs.GetInt(CleImages, 144);
+            set { PlayerPrefs.SetInt(CleImages, value); AppliquerImagesMax(); }
+        }
+
+        private static void AppliquerImagesMax() => Application.targetFrameRate = ImagesMax > 0 ? ImagesMax : -1;
 
         public static string Pseudo
         {
@@ -151,6 +175,7 @@ namespace BoomerangFPS.Game
         {
             AudioListener.volume = Volume;
             QualitySettings.SetQualityLevel(Qualite, true);
+            AppliquerImagesMax();
 #if !UNITY_EDITOR
             Screen.fullScreen = PleinEcran; // dans l'éditeur, on ne touche pas à la fenêtre Game
 #endif

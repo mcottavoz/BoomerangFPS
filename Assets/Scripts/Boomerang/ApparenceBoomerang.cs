@@ -18,6 +18,8 @@ namespace BoomerangFPS.Boomerang
         private SortsVisuels sorts;
         private GameObject modele;
         private float tailleOrigine = -1f;
+        private static readonly System.Collections.Generic.Dictionary<int, float> tailles = new System.Collections.Generic.Dictionary<int, float>();
+        private static readonly SortsVisuels[] Tous = { SortsVisuels.Feu, SortsVisuels.Glace, SortsVisuels.Explosif, SortsVisuels.Multi, SortsVisuels.Chaos };
 
         /// <summary>Habille ce boomerang avec le modèle n°index du catalogue.</summary>
         public static void Appliquer(GameObject cible, int index)
@@ -65,7 +67,7 @@ namespace BoomerangFPS.Boomerang
                 AssembleurPersonnage.MettreCalque(go, modeleBoomerang.layer);
                 groupe = go.transform;
             }
-            foreach (SortsVisuels s in new[] { SortsVisuels.Feu, SortsVisuels.Glace, SortsVisuels.Explosif, SortsVisuels.Multi, SortsVisuels.Chaos })
+            foreach (SortsVisuels s in Tous)
             {
                 Transform t = AssembleurPersonnage.Chercher(groupe, s.ToString());
                 if (t != null) t.gameObject.SetActive((sorts & s) != 0);
@@ -93,7 +95,8 @@ namespace BoomerangFPS.Boomerang
             modele = AssembleurPersonnage.Poser(source, transform);
             modele.name = "Modele_" + CataloguePersonnages.Get(index).FichierBoomerang;
 
-            float tailleModele = TailleHorizontale(modele.transform, false);
+            // Mesurée une fois par modèle, puis gardée : le calcul parcourt tous les maillages
+            if (!tailles.TryGetValue(index, out float tailleModele)) tailles[index] = tailleModele = TailleHorizontale(modele.transform, false);
             if (tailleOrigine > 0.001f && tailleModele > 0.001f)
                 modele.transform.localScale = Vector3.one * (tailleOrigine / tailleModele);
 

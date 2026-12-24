@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using BoomerangFPS.Boomerang;
+using BoomerangFPS.Combat;
 using BoomerangFPS.Game;
 using BoomerangFPS.Network;
 using BoomerangFPS.Player;
@@ -41,11 +42,20 @@ namespace BoomerangFPS.UI
         private BoomerangLauncher lanceur;
         private SpellManager spells;
         private PlayerDeath mort;
+        private CombatJoueur combat;
+
+        private (GameObject racine, RectTransform rt) jaugeParade, jaugeEsquive;
+        private Text texteCombat;
+        private float finCombat = -1f, finIndicateurs = -1f, prochaineInfo;
+        private int serie;
+        private float finSerie = -1f;
 
         // ─── Éléments ───
         private Text textePseudo, texteVie;
         private Image pastille;
         private RectTransform remplissageVie, retardVie;
+        private Image imageVie, imageCharge;
+        private int pvAffiches = -1, pvMaxAffiches = -1; // un texte n'est refait que si sa valeur change
         private float ratioRetard = 1f;
 
         private readonly RectTransform[] branchesViseur = new RectTransform[4];
@@ -111,6 +121,7 @@ namespace BoomerangFPS.UI
             ConstruireViseur();
             ConstruireBoomerangEtSpells();
             ConstruireIndicateurs();
+            ConstruireCombat();
             ConstruireHaut();
             ConstruireFeed();
             ConstruireEcranMort();
@@ -123,8 +134,10 @@ namespace BoomerangFPS.UI
             EvenementsJeu.ToucheLocal += SurTouche;
             EvenementsJeu.Elimination += SurElimination;
             EvenementsJeu.Annonce += Annoncer;
+            EvenementsJeu.Combat += SurCombat;
 
-            canvas.enabled = false;
+            canvas.enabled = etiquettes.enabled = false;
+            foreach (Canvas c in sousCanvas) c.enabled = false;
         }
 
         private void OnDestroy()
@@ -133,6 +146,7 @@ namespace BoomerangFPS.UI
             EvenementsJeu.ToucheLocal -= SurTouche;
             EvenementsJeu.Elimination -= SurElimination;
             EvenementsJeu.Annonce -= Annoncer;
+            EvenementsJeu.Combat -= SurCombat;
             if (instance == this) instance = null;
         }
 
@@ -143,8 +157,11 @@ namespace BoomerangFPS.UI
         private void Update()
         {
             JoueurReseau local = JoueurReseau.Local;
-            canvas.enabled = local != null;
-            etiquettes.enabled = local != null;
+            if (canvas.enabled != (local != null))
+            {
+                canvas.enabled = etiquettes.enabled = local != null;
+                foreach (Canvas c in sousCanvas) c.enabled = local != null;
+            }
             if (local == null) { joueur = null; return; }
 
             if (local != joueur) SuivreJoueur(local);
@@ -154,6 +171,7 @@ namespace BoomerangFPS.UI
             MajBoomerang();
             MajSpells();
             MajIndicateurs();
+            MajCombat();
             MajAnnonce();
             MajInfoPartie();
             MajFeed();
@@ -168,6 +186,8 @@ namespace BoomerangFPS.UI
             lanceur = j.GetComponent<BoomerangLauncher>();
             spells = j.GetComponent<SpellManager>();
             mort = j.GetComponent<PlayerDeath>();
+            combat = j.GetComponent<CombatJoueur>();
+            serie = 0;
             ratioRetard = 1f;
             dernierTueur = "";
             foreach (var ind in indicateurs) ind.img.color = Color.clear;
@@ -187,13 +207,17 @@ namespace BoomerangFPS.UI
 
             float ratio = Mathf.Clamp01(health.RatioPv);
             remplissageVie.anchorMax = new Vector2(ratio, 1f);
-            remplissageVie.GetComponent<Image>().color = ratio > 0.5f ? Vert : ratio > 0.25f ? Jaune : Rouge;
+            imageVie.color = ratio > 0.5f ? Vert : ratio > 0.25f ? Jaune : Rouge;
 
             // Barre "retard" blanche qui rattrape la vraie : on voit combien on vient de perdre
             ratioRetard = ratio > ratioRetard ? ratio : Mathf.MoveTowards(ratioRetard, ratio, Time.deltaTime * 0.6f);
             retardVie.anchorMax = new Vector2(ratioRetard, 1f);
 
-            texteVie.text = $"{Mathf.CeilToInt(health.PvActuels)} / {Mathf.CeilToInt(health.PvMax)}";
+            int pv = Mathf.CeilToInt(health.PvActuels), max = Mathf.CeilToInt(health.PvMax);
+            if (pv == pvAffiches && max == pvMaxAffiches) return;
+            pvAffiches = pv;
+            pvMaxAffiches = max;
+            texteVie.text = $"{pv} / {max}";
         }
 
         private void MajViseur()
@@ -207,9 +231,9 @@ namespace BoomerangFPS.UI
             branchesViseur[2].anchoredPosition = new Vector2(ecart, 0);
             branchesViseur[3].anchoredPosition = new Vector2(-ecart, 0);
 
-            groupeCharge.gameObject.SetActive(charge > 0f);
+            if (groupeCharge.gameObject.activeSelf != charge > 0f) groupeCharge.gameObject.SetActive(charge > 0f);
             remplissageCharge.anchorMax = new Vector2(charge, 1f);
-            remplissageCharge.GetComponent<Image>().color = Color.Lerp(Jaune, Accent, charge);
+            imageCharge.color = Color.Lerp(Jaune, Accent, charge);
 
             // Hit-marker : un X blanc (rouge si la cible est éliminée), qui s'efface
             float restant = finHit - Time.time;
@@ -224,12 +248,16 @@ namespace BoomerangFPS.UI
         private void MajBoomerang()
         {
             bool enVol = lanceur != null && lanceur.BoomerangEnVol;
-            texteBoomerang.text = enVol ? "<color=#BBBBBB>Boomerang en vol...</color>" : "<b>Boomerang en main</b>";
+            bool rappel = enVol && spells != null && APouvoirRappel();
+            string texte = !enVol ? "<b>Boomerang en main</b>"
+                : rappel ? "<color=#BBBBBB>En vol</color>   <b>E</b> : rappeler" : "<color=#BBBBBB>Boomerang en vol...</color>";
+            if (!ReferenceEquals(texte, texteBoomerang.text)) texteBoomerang.text = texte;
 
             // Flèche autour du viseur, qui pointe vers MON boomerang en vol
-            BoomerangProjectile mien = enVol
-                ? BoomerangProjectile.Actifs.FirstOrDefault(b => b != null && b.NetIdLanceur == joueur.netId && b.EnVol)
-                : null;
+            BoomerangProjectile mien = null;
+            if (enVol)
+                foreach (BoomerangProjectile b in BoomerangProjectile.Actifs)
+                    if (b != null && b.EnVol && b.NetIdLanceur == joueur.netId) { mien = b; break; }
             Camera cam = Camera.main;
             flecheBoomerang.gameObject.SetActive(mien != null && cam != null);
             if (mien == null || cam == null) return;
@@ -270,8 +298,77 @@ namespace BoomerangFPS.UI
             }
         }
 
+        private bool APouvoirRappel()
+        {
+            foreach (SpellBase s in spells.SpellsActifs)
+                if (s is SpellTelekinesie) return true;
+            return false;
+        }
+
+        // ─── Parade et esquive : deux jauges de recharge sous le viseur ───
+
+        private void MajCombat()
+        {
+            float parade = combat != null ? combat.RatioParade : 1f, esquive = combat != null ? combat.RatioEsquive : 1f;
+            MajJauge(jaugeParade, parade);
+            MajJauge(jaugeEsquive, esquive);
+
+            // Message court : il grossit un peu à l'arrivée, puis s'efface
+            float reste = finCombat - Time.time;
+            if (reste <= 0f) { if (texteCombat.enabled) texteCombat.enabled = false; return; }
+            texteCombat.enabled = true;
+            Color c = texteCombat.color;
+            c.a = Mathf.Clamp01(reste / 0.4f);
+            texteCombat.color = c;
+            texteCombat.rectTransform.localScale = Vector3.one * (1f + Mathf.Max(0f, reste - 1f) * 1.5f);
+        }
+
+        /// <summary>Prête, la jauge se cache : on ne voit que ce qui manque.</summary>
+        private static void MajJauge((GameObject racine, RectTransform rt) jauge, float ratio)
+        {
+            bool visible = ratio < 1f;
+            if (jauge.racine.activeSelf != visible) jauge.racine.SetActive(visible);
+            if (visible) jauge.rt.anchorMax = new Vector2(ratio, 1f);
+        }
+
+        private void SurCombat(string texte, Color couleur)
+        {
+            texteCombat.text = texte;
+            texteCombat.color = couleur;
+            finCombat = Time.time + 1.15f;
+        }
+
+        private void ConstruireCombat()
+        {
+            RectTransform zone = Rect("Combat", transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            jaugeParade = CreerJauge(zone, "Parade", -46f, new Color(1f, 0.85f, 0.3f));
+            jaugeEsquive = CreerJauge(zone, "Esquive", 46f, new Color(0.5f, 0.85f, 1f));
+            texteCombat = Txt(Rect("Message", zone, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 90), new Vector2(600, 50)),
+                              "", 32, TextAnchor.MiddleCenter, FontStyle.Bold);
+            texteCombat.enabled = false;
+            Separer(zone);
+        }
+
+        private (GameObject, RectTransform) CreerJauge(RectTransform parent, string nom, float x, Color couleur)
+        {
+            RectTransform racine = Rect(nom, parent, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x, -88), new Vector2(82, 6));
+            HUDOutils.Barre(racine, new Color(0f, 0f, 0f, 0.6f));
+            RectTransform rt = Remplissage(racine, couleur);
+            Txt(Rect("Nom", racine, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, -12), new Vector2(90, 18)), nom, 13, TextAnchor.MiddleCenter);
+            return (racine.gameObject, rt);
+        }
+
+        /// <summary>
+        /// Donne son propre Canvas à une partie du HUD qui bouge tout le temps.
+        /// Concept Unity : quand un élément change, Unity reconstruit TOUT le Canvas qui le contient. Séparés, le viseur
+        /// et les jauges ne forcent plus la reconstruction des scores, des sorts et des textes.
+        /// </summary>
+        private void Separer(RectTransform partie) => sousCanvas.Add(partie.gameObject.AddComponent<Canvas>());
+        private readonly List<Canvas> sousCanvas = new List<Canvas>();
+
         private void MajIndicateurs()
         {
+            if (Time.time > finIndicateurs) return; // aucun coup récent : rien à dessiner
             Camera cam = Camera.main;
             for (int i = 0; i < indicateurs.Count; i++)
             {
@@ -301,12 +398,16 @@ namespace BoomerangFPS.UI
 
         private void MajInfoPartie()
         {
+            // Ces infos changent rarement : 4 fois par seconde suffisent (avant : tri des joueurs et textes refaits à chaque image)
+            if (Time.unscaledTime < prochaineInfo) return;
+            prochaineInfo = Time.unscaledTime + 0.25f;
+
             PartieReseau partie = PartieReseau.Instance;
             GameManager gm = GameManager.Instance;
 
             if (partie != null && partie.EstActive)
             {
-                JoueurReseau tete = JoueurReseau.Tous.Where(j => j != null).OrderByDescending(j => j.Kills).FirstOrDefault();
+                JoueurReseau tete = JoueurReseau.EnTete();
                 string enTete = tete != null && tete.Kills > 0 ? $"   •   En tête : {tete.Pseudo} ({tete.Kills})" : "";
                 texteInfo.text = $"Premier à <b>{partie.KillsPourGagner}</b> éliminations{enTete}   •   Tab : scores";
             }
@@ -329,6 +430,7 @@ namespace BoomerangFPS.UI
         {
             foreach (var (texte, fin) in lignesFeed)
             {
+                if (texte.color.a <= 0f && Time.time >= fin) continue;
                 Color c = texte.color;
                 c.a = Mathf.Clamp01((fin - Time.time) / 0.6f);
                 texte.color = c;
@@ -338,7 +440,7 @@ namespace BoomerangFPS.UI
         private void MajMort()
         {
             bool estMort = mort != null && mort.EstMort;
-            ecranMort.gameObject.SetActive(estMort);
+            if (ecranMort.gameObject.activeSelf != estMort) ecranMort.gameObject.SetActive(estMort);
 
             // On oublie le tueur à la réapparition (pas avant : le message d'élimination
             // peut arriver un peu AVANT la mort elle-même)
@@ -409,6 +511,7 @@ namespace BoomerangFPS.UI
                 if (indicateurs[k].fin < indicateurs[i].fin) i = k;
             var ind = indicateurs[i];
             indicateurs[i] = (ind.rt, ind.img, Time.time + 1f, source);
+            finIndicateurs = Time.time + 1.1f;
         }
 
         private void SurTouche(bool elimine)
@@ -423,6 +526,14 @@ namespace BoomerangFPS.UI
             string texte = string.IsNullOrEmpty(e.tueur)
                 ? $"{victime} a été éliminé"
                 : $"{Colorer(e.tueur, e.couleurTueur)}  →  {victime}";
+
+            // Mes éliminations rapprochées : doublé, triplé...
+            if (joueur != null && e.couleurTueur >= 0 && e.tueur == joueur.Pseudo)
+            {
+                serie = Time.time < finSerie ? serie + 1 : 1;
+                finSerie = Time.time + 5f;
+                if (serie >= 2) SurCombat(serie == 2 ? "Doublé !" : serie == 3 ? "Triplé !" : $"{serie} d'affilée !", Accent);
+            }
 
             // Décale les lignes vers le bas, la plus récente en haut
             for (int k = lignesFeed.Count - 1; k > 0; k--)
@@ -470,6 +581,7 @@ namespace BoomerangFPS.UI
             HUDOutils.Barre(fond, new Color(0f, 0f, 0f, 0.6f));
             retardVie = Remplissage(fond, new Color(1f, 1f, 1f, 0.7f));
             remplissageVie = Remplissage(fond, Vert);
+            imageVie = remplissageVie.GetComponent<Image>();
             texteVie = Txt(Rect("TexteVie", fond, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero), "", 20, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
@@ -494,9 +606,13 @@ namespace BoomerangFPS.UI
                 traitsHit[i] = Img(trait, Color.clear);
             }
 
+            Separer(centre);
+
             groupeCharge = Rect("Charge", transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(160, 10));
             HUDOutils.Barre(groupeCharge, new Color(0f, 0f, 0f, 0.6f));
             remplissageCharge = Remplissage(groupeCharge, Jaune);
+            imageCharge = remplissageCharge.GetComponent<Image>();
+            Separer(groupeCharge);
 
             // Repère allongé qui tourne autour du viseur, dans la direction du boomerang
             flecheBoomerang = Rect("FlecheBoomerang", centre, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(8, 26));

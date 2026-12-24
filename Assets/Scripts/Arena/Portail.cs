@@ -59,7 +59,7 @@ namespace BoomerangFPS.Arena
 
                 BoomerangFPS.Game.SonsJeu.Jouer("Portail", transform.position);
                 BoomerangFPS.Game.SonsJeu.Jouer("Portail", portailSortie.transform.position);
-                Debug.Log($"🌀 {other.name} téléporté !");
+                Journal.Log($"🌀 {other.name} téléporté !");
             }
         }
 

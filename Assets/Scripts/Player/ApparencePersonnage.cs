@@ -1,5 +1,6 @@
 using UnityEngine;
 using BoomerangFPS.Boomerang;
+using BoomerangFPS.Combat;
 using BoomerangFPS.Game;
 using BoomerangFPS.Network;
 using BoomerangFPS.Spells;
@@ -43,7 +44,8 @@ namespace BoomerangFPS.Player
 
         private string clipCourant;
         private float finClipUnique, finEclair = -1f, finEtourdi = -1f, debutFin = -1f;
-        private bool mort, enVolAvant, etourdiAvant;
+        private Color couleurEclair;
+        private bool teinte, mort, enVolAvant, etourdiAvant;
         private float pvAvant = -1f;
         private Vector3 positionAvant;
         private bool positionConnue;
@@ -113,6 +115,15 @@ namespace BoomerangFPS.Player
             modele.transform.localScale = Vector3.one * (hauteur / AssembleurPersonnage.HauteurModele);
 
             anim = modele.GetComponentInChildren<Animation>();
+            // Personnage hors de l'écran : ni animation, ni calcul de peau. C'est aussi le cas de MON corps, que ma caméra ne voit jamais.
+            if (anim != null) anim.cullingType = AnimationCullingType.BasedOnRenderers;
+            foreach (SkinnedMeshRenderer peau in modele.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                peau.updateWhenOffscreen = false;
+                Bounds b = peau.localBounds;
+                b.Expand(1f); // les bras levés et la chute sortent de la pose de repos : sans marge, il disparaîtrait au bord de l'écran
+                peau.localBounds = b;
+            }
             rendus = modele.GetComponentsInChildren<Renderer>(true);
             mainBoomerang = AssembleurPersonnage.Chercher(modele.transform, "BoomerangEnMain");
             clipCourant = null;
@@ -123,6 +134,10 @@ namespace BoomerangFPS.Player
             if (racineCubes != null)
                 foreach (Renderer r in racineCubes.GetComponentsInChildren<Renderer>(true))
                     if (!(r is TrailRenderer) && !(r is ParticleSystemRenderer)) r.enabled = false;
+
+            // ... et leurs animations non plus
+            foreach (PersonnageVisuelAnimator a in GetComponentsInChildren<PersonnageVisuelAnimator>(true)) a.enabled = false;
+            foreach (BoomerangVisualAnimator a in GetComponentsInChildren<BoomerangVisualAnimator>(true)) a.enabled = false;
 
             MajVue(EstLocal);
         }
@@ -139,6 +154,7 @@ namespace BoomerangFPS.Player
             {
                 Camera cam = GetComponentInChildren<Camera>(true);
                 if (bras == null && cam != null) bras = cam.gameObject.AddComponent<BrasPremierePersonne>();
+                if (cam != null && cam.GetComponent<SecousseCamera>() == null) cam.gameObject.AddComponent<SecousseCamera>();
                 if (bras != null) bras.Appliquer(look, lanceur, transform);
             }
             else if (bras != null) Destroy(bras);
@@ -163,6 +179,44 @@ namespace BoomerangFPS.Player
             SonsJeu.Jouer("Melee", PositionSon, EstLocal ? 0.7f : 1f);
         }
 
+        public void JouerParade()
+        {
+            JouerUnique("Parade");
+            if (bras != null) bras.JouerUnique("Parade");
+        }
+
+        public void JouerEsquive()
+        {
+            JouerUnique("Esquive");
+            SonsJeu.Jouer("Esquive", PositionSon, EstLocal ? 0.6f : 0.9f);
+        }
+
+        /// <summary>Sur tous les PC : ce joueur vient de renvoyer un coup.</summary>
+        public void SurParadeReussie()
+        {
+            SonsJeu.Jouer("Parade", PositionSon);
+            Eclat(new Color(1f, 0.9f, 0.45f));
+            if (!EstLocal) return;
+            if (TryGetComponent(out CombatJoueur combat)) combat.RechargerParade();
+            SecousseCamera.Ajouter(0.45f);
+            EvenementsJeu.SignalerCombat("Parade !", new Color(1f, 0.85f, 0.2f));
+        }
+
+        public void SurBouclierCasse()
+        {
+            SonsJeu.Jouer("BouclierCasse", PositionSon);
+            Eclat(new Color(0.4f, 0.75f, 1f));
+            if (!EstLocal) return;
+            SecousseCamera.Ajouter(0.4f);
+            EvenementsJeu.SignalerCombat("Bouclier brisé", new Color(0.5f, 0.8f, 1f));
+        }
+
+        private void Eclat(Color couleur)
+        {
+            couleurEclair = couleur;
+            finEclair = Time.time + DureeEclair;
+        }
+
         /// <summary>Gelé ou assommé : étoiles autour de la tête pendant "duree" secondes.</summary>
         public void JouerEtourdi(float duree)
         {
@@ -181,12 +235,7 @@ namespace BoomerangFPS.Player
             if (!habille) return;
 
             SuivreBoomerang();
-            if (finEclair >= 0f)
-            {
-                float reste = Mathf.Clamp01((finEclair - Time.time) / DureeEclair);
-                AssembleurPersonnage.Teinter(rendus, Color.Lerp(Color.white, new Color(1f, 0.25f, 0.2f), reste));
-                if (reste <= 0f) finEclair = -1f;
-            }
+            MajTeinte();
 
             Vector3 v = MesurerVitesse();
             if (SuivreVie()) return;
@@ -217,6 +266,24 @@ namespace BoomerangFPS.Player
                 if (course != null) course.speed = Mathf.Clamp(vitesse / 5f, 0.7f, 1.6f);
             }
             else Jouer("Idle", 0.2f);
+        }
+
+        /// <summary>Éclair de couleur sur un coup, une parade ou un bouclier brisé ; pulsation bleue tant qu'on est protégé.</summary>
+        private void MajTeinte()
+        {
+            bool protege = joueur != null && (joueur.Etats & EtatCombat.Protege) != 0;
+            if (finEclair < 0f && !protege)
+            {
+                if (!teinte) return;
+                teinte = false;
+                AssembleurPersonnage.Teinter(rendus, Color.white);
+                return;
+            }
+            teinte = true;
+            float reste = Mathf.Clamp01((finEclair - Time.time) / DureeEclair);
+            if (reste <= 0f) finEclair = -1f;
+            Color fond = protege ? Color.Lerp(Color.white, new Color(0.45f, 0.8f, 1f), 0.5f + 0.5f * Mathf.Sin(Time.time * 14f)) : Color.white;
+            AssembleurPersonnage.Teinter(rendus, Color.Lerp(fond, couleurEclair, reste));
         }
 
         private Vector3 MesurerVitesse()
@@ -276,7 +343,8 @@ namespace BoomerangFPS.Player
             }
             else if (pvAvant >= 0f && pv < pvAvant - 2f) // une brûlure (petits dégâts à chaque image) ne compte pas
             {
-                finEclair = Time.time + DureeEclair;
+                Eclat(new Color(1f, 0.25f, 0.2f));
+                if (EstLocal) SecousseCamera.Ajouter(0.35f);
                 if (Time.time >= finClipUnique) JouerUnique("Touche");
                 if (EstLocal) SonsJeu.Jouer2D("Degats"); else SonsJeu.Jouer("Impact", PositionSon);
             }

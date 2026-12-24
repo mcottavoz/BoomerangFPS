@@ -14,8 +14,13 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 | 2. Flux de jeu | Configurée dans Unity (outil passé le 2026-11-30), **parcours complet à tester** |
 | 3. HUD complet | Outil passé le 2026-11-30, **à tester en jeu** |
 | 4. Arènes | Codée (compile sans erreur), **à générer et tester dans Unity** |
+| Combat et performances | Codé (compile hors Unity), **à tester et mesurer dans Unity** |
 | Contenu visuel et sonore | Codé (compile hors Unity), **à tester dans Unity** |
 | 5 à 7 | À faire |
+
+### Combat et performances (2026-12-24)
+Parade, esquive, rattrapage parfait, recul, renvoi de boomerang, bugs de sorts corrigés, et nettoyage des calculs faits à chaque image.
+Règles, gains et points à vérifier dans Unity : `COMBAT_ET_PERFORMANCES.md`.
 
 ### Contenu visuel et sonore (2026-12-24)
 **Écrit sans Unity : le C# compile contre des API simulées, rien n'a encore été lancé dans l'éditeur.**

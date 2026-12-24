@@ -394,8 +394,16 @@ namespace BoomerangFPS.EditorTools
                 go.transform.SetParent(decor, false);
                 go.transform.SetPositionAndRotation(position, Quaternion.Euler(0, rotationY, 0));
                 go.transform.localScale = echelle;
-                foreach (Renderer r in go.GetComponentsInChildren<Renderer>()) r.sharedMaterial = matiere;
-                foreach (Transform t in go.GetComponentsInChildren<Transform>()) Statique(t.gameObject);
+                foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
+                {
+                    r.sharedMaterial = matiere;
+                    // Une fleur ou un caillou n'a pas besoin d'ombre portée : des centaines d'objets en moins à dessiner deux fois
+                    if (r.bounds.size.magnitude < 1.2f) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                // Pas de BatchingStatic : le « GPU Resident Drawer » activé dans PC_RPAsset regroupe tout seul les pièces
+                // identiques, mais il ignore les objets déjà fusionnés (et la fusion copierait 400 000 triangles en mémoire)
+                foreach (Transform t in go.GetComponentsInChildren<Transform>())
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
             }
 
             // ─── Pièges (instances des prefabs du kit) ───

@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Linq;
 using Mirror;
 using UnityEngine;
 using BoomerangFPS.Network;
@@ -43,11 +42,11 @@ namespace BoomerangFPS.Game
         {
             if (!active || Terminee) return;
 
-            JoueurReseau meilleur = JoueurReseau.Tous.Where(j => j != null).OrderByDescending(j => j.Kills).FirstOrDefault();
+            JoueurReseau meilleur = JoueurReseau.EnTete();
             if (meilleur != null && meilleur.Kills >= killsPourGagner)
             {
                 gagnant = meilleur.Pseudo;
-                Debug.Log($"🏆 {gagnant} remporte la partie !");
+                Journal.Log($"🏆 {gagnant} remporte la partie !");
                 StartCoroutine(RetourAuLobby());
             }
         }

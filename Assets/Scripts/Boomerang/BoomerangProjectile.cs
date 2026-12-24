@@ -1,8 +1,8 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
+using BoomerangFPS.Combat;
 using BoomerangFPS.Game;
 using BoomerangFPS.Network;
 using BoomerangFPS.Spells;
@@ -44,8 +44,8 @@ namespace BoomerangFPS.Boomerang
         [SerializeField] private float tempsAvantDegats = 0.1f;
         [Tooltip("Intervalle de changement de direction en mode chaotique")]
         [SerializeField] private float intervalChaos = 0.5f;
-        [Tooltip("Intervalle entre deux patches au sol (feu/glace)")]
-        [SerializeField] private float intervalPatch = 0.15f;
+        [Tooltip("Distance (mètres) entre deux flaques au sol (feu/glace)")]
+        [SerializeField] private float espacementFlaques = 2.5f;
         [Tooltip("Portée des boomerangs secondaires du Multi (fraction de la portée)")]
         [SerializeField] private float porteeSecondaire = 0.8f;
 
@@ -68,7 +68,10 @@ namespace BoomerangFPS.Boomerang
         private Rigidbody rb;
         private TrailRenderer trail;
         private AudioSource sonVol;
-        private Transform proprietaire;
+        private Color couleurTrail = Color.clear;
+        private Transform proprietaire;   // celui à qui le boomerang revient
+        private Transform attaquant;      // celui pour qui il frappe : change quand il est renvoyé par une parade
+        private float facteurRetour = 1f;
         private Vector3 directionVol;
         private Vector3 positionLancement;
         private Action onRecuperation;
@@ -108,7 +111,12 @@ namespace BoomerangFPS.Boomerang
         // ─── Prefabs des patches au sol ───
         private GameObject prefabPatchFeu;
         private GameObject prefabPatchGlace;
-        private float timerPatch = 0f;
+        private Vector3 derniereFlaque;
+        private int numeroCoup; // change à chaque renvoi : un coup en attente ne compte que pour SON passage
+
+        /// <summary>Dégâts selon la charge du lancer (réglé par le lanceur).</summary>
+        public float MultiplicateurDegats { get; set; } = 1f;
+        private GameObject Attaquant => attaquant != null ? attaquant.gameObject : null;
 
         private void Awake()
         {
@@ -142,8 +150,8 @@ namespace BoomerangFPS.Boomerang
         public void Lancer(Transform lanceur, Vector3 position, Vector3 direction,
                            float multiplicateurForce = 1f, Action callbackRecuperation = null)
         {
-            proprietaire = lanceur;
-            transform.position = position;
+            proprietaire = attaquant = lanceur;
+            transform.position = derniereFlaque = position;
             netIdLanceur = lanceur != null && lanceur.TryGetComponent(out NetworkIdentity id) ? id.netId : 0;
             positionLancement = position;
             directionVol = direction.normalized;
@@ -209,7 +217,33 @@ namespace BoomerangFPS.Boomerang
             multiPrefab = prefab;
         }
 
-        public void BasculerEnRetourPublic() => BasculerEnRetour();
+        /// <summary>Télékinésie : revient tout de suite, et plus vite.</summary>
+        public void Rappeler()
+        {
+            facteurRetour = ReglesCombat.VitesseRappel;
+            BasculerEnRetour();
+        }
+
+        /// <summary>
+        /// Serveur : une parade renvoie le boomerang. Il repart plus vite, frappe pour le pareur (et peut toucher
+        /// son propre lanceur), puis revient quand même à son propriétaire.
+        /// </summary>
+        public void Renvoyer(Transform pareur, Vector3 direction)
+        {
+            if (!Reseau.AAutorite(this) || phase == Phase.Repos) return;
+            IgnorerCollisionsAvec(attaquant, false);
+            attaquant = pareur;
+            IgnorerCollisionsAvec(pareur);
+            numeroCoup++;
+
+            phase = Phase.Aller;
+            directionVol = direction.normalized;
+            positionLancement = rb.position;
+            distanceMax = Mathf.Max(distanceMax, 12f);
+            vitesse = Mathf.Min(vitesse * ReglesCombat.VitesseRenvoi, ReglesCombat.VitesseMax);
+            aDejaRebondi = estSecondaire;
+            tempsApresLancement = 0f;
+        }
 
         // ─────────────────────────────────────────────────────────
         //  UPDATE (serveur)
@@ -235,13 +269,7 @@ namespace BoomerangFPS.Boomerang
 
         private void MajPhaseAller()
         {
-            // Spawn des patches au sol pendant le vol
-            timerPatch += Time.fixedDeltaTime;
-            if (timerPatch >= intervalPatch)
-            {
-                timerPatch = 0f;
-                SpawnerPatchs();
-            }
+            PoserFlaques();
 
             // Chaotique : change de direction
             if (estChaotique)
@@ -272,52 +300,37 @@ namespace BoomerangFPS.Boomerang
 
         private void MajPhaseRetour()
         {
-            // Spawn aussi pendant le retour
-            timerPatch += Time.fixedDeltaTime;
-            if (timerPatch >= intervalPatch)
-            {
-                timerPatch = 0f;
-                SpawnerPatchs();
-            }
+            PoserFlaques();
 
             if (proprietaire == null) { Reseau.Detruire(gameObject); return; }
 
             Vector3 versJoueur = (proprietaire.position - transform.position).normalized;
             directionVol = versJoueur;
 
-            rb.MovePosition(rb.position + directionVol * vitesse * multiplicateurVitesseRetour * Time.fixedDeltaTime);
+            rb.MovePosition(rb.position + directionVol * vitesse * multiplicateurVitesseRetour * facteurRetour * Time.fixedDeltaTime);
 
             if (Vector3.Distance(transform.position, proprietaire.position) <= distanceRecuperation)
                 EtreRecupere();
         }
 
         /// <summary>
-        /// Laisse les patches au sol sous le boomerang : feu ET glace si les deux sont actifs
-        /// (avant, un "else if" faisait que feu + glace ne laissait que du feu).
+        /// Laisse des flaques au sol sous le boomerang : feu ET glace si les deux sont actifs.
+        /// Espacées en mètres et non en secondes : un boomerang lent n'en empile plus au même endroit.
         /// </summary>
-        private void SpawnerPatchs()
+        private void PoserFlaques()
         {
-            if (estEnFlammes && prefabPatchFeu != null)
-                SpawnerPatch(prefabPatchFeu, PatchSol.TypePatch.Feu);
+            if (!estEnFlammes && !estGele) return;
+            if ((rb.position - derniereFlaque).sqrMagnitude < espacementFlaques * espacementFlaques) return;
+            derniereFlaque = rb.position;
 
-            if (estGele && prefabPatchGlace != null)
-                SpawnerPatch(prefabPatchGlace, PatchSol.TypePatch.Glace);
+            // Seulement le calque du sol : avant, le rayon pouvait s'arrêter sur un joueur ou un livre
+            if (!Physics.Raycast(rb.position, Vector3.down, out RaycastHit hit, 50f, CalqueSol, QueryTriggerInteraction.Ignore)) return;
+            Vector3 sol = hit.point + Vector3.up * 0.05f;
+            if (estEnFlammes && prefabPatchFeu != null) ZonesAuSol.Poser(prefabPatchFeu.GetComponent<PatchSol>(), sol, Attaquant);
+            if (estGele && prefabPatchGlace != null) ZonesAuSol.Poser(prefabPatchGlace.GetComponent<PatchSol>(), sol, Attaquant);
         }
 
-        private void SpawnerPatch(GameObject prefab, PatchSol.TypePatch type)
-        {
-            // Trouve le sol par raycast vers le bas
-            if (!Physics.Raycast(transform.position, Vector3.down, out RaycastHit hit, 50f)) return;
-
-            Vector3 positionSol = hit.point + Vector3.up * 0.05f;
-            GameObject patch = Instantiate(prefab, positionSol, Quaternion.identity);
-
-            PatchSol patchScript = patch.GetComponent<PatchSol>();
-            if (patchScript != null && proprietaire != null)
-                patchScript.Initialiser(type, proprietaire.gameObject);
-
-            Reseau.Publier(patch); // visible chez tous les clients
-        }
+        private const int CalqueSol = 1 << 6; // "Ground", le même que PlayerMovement
 
         // ─────────────────────────────────────────────────────────
         //  COLLISIONS (serveur)
@@ -330,43 +343,34 @@ namespace BoomerangFPS.Boomerang
             // Phase de grâce : ignore les collisions juste après le spawn
             if (tempsApresLancement < tempsAvantDegats) return;
 
-            // ─── EXPLOSION ───
-            if (estExplosif)
+            Health cible = collision.gameObject.GetComponentInParent<Health>();
+            bool toucheCible = cible != null && cible.EstEnVie && cible.gameObject != Attaquant;
+
+            // Une cible distante reçoit le coup après un court délai (voir JoueurReseau.Encaisser) :
+            // sa parade, faite à temps sur son écran, est peut-être encore en route
+            if (toucheCible)
             {
-                Exploser(collision.contacts[0].point);
-                estExplosif = false;
-                MajModesVisuels(); // la mèche a brûlé : on la retire du modèle
+                JoueurReseau joueur = cible.GetComponent<JoueurReseau>();
+                int coup = numeroCoup;
+                GameObject source = Attaquant;
+                if (joueur != null) joueur.Encaisser(() => Toucher(cible, joueur, source, coup));
+                else Toucher(cible, null, source, coup);
+                if (this == null || numeroCoup != coup) return; // paré : déjà reparti dans l'autre sens
             }
 
-            // ─── DÉGÂTS ───
-            IDamageable cible = collision.gameObject.GetComponent<IDamageable>();
-            if (cible != null && cible.EstEnVie
-                && collision.gameObject != proprietaire?.gameObject
-                && collision.gameObject.transform != proprietaire)
+            if (estExplosif)
             {
-                cible.RecevoirDegats(degatsBase, proprietaire?.gameObject);
-
-                // ─── BRÛLURE ───
-                if (estEnFlammes)
-                {
-                    MonoBehaviour mb = collision.gameObject.GetComponent<MonoBehaviour>();
-                    if (mb != null)
-                        mb.StartCoroutine(AppliquerBrulure(cible, feuDPS, feuDuree, proprietaire != null ? proprietaire.gameObject : null));
-                }
-
-                // ─── GEL ───
-                if (estGele)
-                {
-                    GelerCible(collision.gameObject, glaceDuree);
-                }
+                Exploser(collision.GetContact(0).point);
+                estExplosif = false;
+                MajModesVisuels(); // la mèche a brûlé : on la retire du modèle
             }
 
             // ─── REBOND ───
             if (phase == Phase.Aller)
             {
-                Vector3 normale = collision.contacts[0].normal;
+                Vector3 normale = collision.GetContact(0).normal;
 
-                EffetsReseau.Jouer(prefabEffetRebond, collision.contacts[0].point, Quaternion.LookRotation(normale));
+                EffetsReseau.Jouer(prefabEffetRebond, collision.GetContact(0).point, Quaternion.LookRotation(normale));
 
                 if (estSecondaire)
                 {
@@ -391,65 +395,60 @@ namespace BoomerangFPS.Boomerang
         {
             EffetsReseau.Jouer(explosifPrefab, centre, Quaternion.identity); // le bruit suit l'effet (EffetsReseau)
 
-            // Une cible a souvent plusieurs colliders (corps, tête...) : on ne la touche qu'une fois.
-            var dejaTouchees = new HashSet<IDamageable>();
-
-            Collider[] touches = Physics.OverlapSphere(centre, explosifRayon);
-            foreach (Collider c in touches)
+            // La liste des personnages suffit : pas besoin de chercher tous les colliders autour
+            for (int i = Health.Actifs.Count - 1; i >= 0; i--)
             {
-                IDamageable d = c.GetComponentInParent<IDamageable>();
-                if (d == null || !d.EstEnVie || !dejaTouchees.Add(d)) continue;
+                if (i >= Health.Actifs.Count) continue; // une cible éliminée quitte la liste pendant la boucle
+                Health cible = Health.Actifs[i];
+                if (!cible.EstEnVie) continue;
 
-                Component cible = d as Component;
-                if (cible != null && proprietaire != null && cible.transform.IsChildOf(proprietaire)) continue;
+                float distance = Vector3.Distance(centre, cible.transform.position + (cible.EstJoueur ? Vector3.up * 0.9f : Vector3.zero));
+                if (distance > explosifRayon) continue;
+                float ratio = 1f - distance / explosifRayon;
 
-                Vector3 positionCible = cible != null ? cible.transform.position : c.transform.position;
-                float distance = Vector3.Distance(centre, positionCible);
-                float ratio = 1f - Mathf.Clamp01(distance / explosifRayon);
-                d.RecevoirDegats(explosifDegats * ratio, proprietaire?.gameObject);
+                // Le souffle pousse aussi celui qui l'a causé, sans le blesser : on peut s'en servir pour sauter
+                cible.Repousser(centre, ReglesCombat.ReculExplosion * (0.4f + 0.6f * ratio), ReglesCombat.HauteurExplosion * (0.4f + 0.6f * ratio));
+                if (cible.gameObject != Attaquant) cible.RecevoirDegats(explosifDegats * ratio, Attaquant);
             }
 
-            Debug.Log($"💥 Explosion ! Rayon {explosifRayon}");
-        }
-
-        // Statique : la brûlure continue même si le boomerang est détruit entre-temps
-        private static IEnumerator AppliquerBrulure(IDamageable cible, float dps, float duree, GameObject source)
-        {
-            float t = 0f;
-            while (t < duree && cible != null && cible.EstEnVie)
-            {
-                cible.RecevoirDegats(dps * Time.deltaTime, source);
-                t += Time.deltaTime;
-                yield return null;
-            }
+            Journal.Log($"💥 Explosion ! Rayon {explosifRayon}");
         }
 
         /// <summary>
-        /// Gèle une cible : un ennemi s'arrête, un joueur est figé sur place.
-        /// (Avant, seuls les ennemis — NavMeshAgent — étaient affectés.)
+        /// Serveur : applique un coup direct, sauf s'il est paré. Peut être appelé un peu après le contact :
+        /// le boomerang a pu être détruit entre-temps (ramassé), le coup compte quand même.
         /// </summary>
-        public static void GelerCible(GameObject cible, float duree)
+        private void Toucher(Health cible, JoueurReseau joueur, GameObject source, int coup)
         {
-            JoueurReseau joueur = cible.GetComponentInParent<JoueurReseau>();
-            if (joueur != null)
+            if (cible == null || !cible.EstEnVie) return;
+            bool existe = this != null;
+
+            Vector3 origine = source != null ? source.transform.position : cible.transform.position;
+            if (joueur != null && joueur.TenterParade(existe ? rb.position - directionVol : origine))
             {
-                joueur.Ralentir(0f, duree);
+                // Renvoyé vers celui qui l'a lancé, à hauteur de poitrine
+                if (existe && numeroCoup == coup)
+                {
+                    Vector3 vers = source != null ? origine + Vector3.up * 1.1f - rb.position : joueur.transform.forward;
+                    Renvoyer(joueur.transform, vers.sqrMagnitude > 0.1f ? vers : joueur.transform.forward);
+                }
                 return;
             }
 
-            UnityEngine.AI.NavMeshAgent agent = cible.GetComponent<UnityEngine.AI.NavMeshAgent>();
-            if (agent != null && agent.isActiveAndEnabled)
-            {
-                MonoBehaviour hote = cible.GetComponent<MonoBehaviour>();
-                if (hote != null) hote.StartCoroutine(GelTemporaire(agent, duree));
-            }
+            float avant = cible.PvActuels;
+            cible.RecevoirDegats(degatsBase * MultiplicateurDegats, source);
+            if (cible.PvActuels >= avant) return; // esquive, bouclier ou protection : aucun effet
+
+            if (estEnFlammes) cible.Bruler(feuDPS, feuDuree, source);
+            if (estGele) cible.Ralentir(0f, glaceDuree);
+            cible.Repousser(origine, ReglesCombat.ReculBoomerang);
         }
 
-        private static IEnumerator GelTemporaire(UnityEngine.AI.NavMeshAgent agent, float duree)
+        /// <summary>Gèle une cible, joueur ou ennemi.</summary>
+        public static void GelerCible(GameObject cible, float duree)
         {
-            agent.isStopped = true;
-            yield return new WaitForSeconds(duree);
-            if (agent != null && agent.isActiveAndEnabled) agent.isStopped = false;
+            Health h = cible.GetComponentInParent<Health>();
+            if (h != null) h.Ralentir(0f, duree);
         }
 
         // ─────────────────────────────────────────────────────────
@@ -499,13 +498,15 @@ namespace BoomerangFPS.Boomerang
 
         private void AppliquerCouleurTrail(SortsVisuels modes)
         {
-            Gradient g = new Gradient();
             Color couleur = Color.white;
 
             if ((modes & SortsVisuels.Feu) != 0) couleur = new Color(1f, 0.4f, 0f);          // orange
             else if ((modes & SortsVisuels.Glace) != 0) couleur = new Color(0.4f, 0.8f, 1f); // bleu glace
             else if ((modes & SortsVisuels.Chaos) != 0) couleur = new Color(1f, 0f, 1f);     // magenta
 
+            if (couleur == couleurTrail) return;
+            couleurTrail = couleur;
+            var g = new Gradient();
             g.SetKeys(
                 new GradientColorKey[] { new GradientColorKey(couleur, 0f), new GradientColorKey(couleur, 1f) },
                 new GradientAlphaKey[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) }
@@ -519,7 +520,14 @@ namespace BoomerangFPS.Boomerang
 
         public void BasculerEnRetour()
         {
-            if (phase == Phase.Aller) phase = Phase.Retour;
+            if (phase != Phase.Aller) return;
+            phase = Phase.Retour;
+
+            // Après un renvoi, il revient à son propriétaire sans le blesser
+            if (attaquant == proprietaire) return;
+            IgnorerCollisionsAvec(attaquant, false);
+            attaquant = proprietaire;
+            IgnorerCollisionsAvec(proprietaire);
         }
 
         /// <summary>
@@ -529,7 +537,7 @@ namespace BoomerangFPS.Boomerang
         private void SeDiviser()
         {
             aDejaDivise = true;
-            Debug.Log($"💥 Multi : se divise en {multiNombre} boomerangs !");
+            Journal.Log($"💥 Multi : se divise en {multiNombre} boomerangs !");
 
             if (multiPrefab != null)
             {
@@ -546,6 +554,7 @@ namespace BoomerangFPS.Boomerang
                     if (proj != null)
                     {
                         proj.ConfigurerCommeSecondaire();
+                        proj.MultiplicateurDegats = MultiplicateurDegats;
                         proj.LancerCommeSecondaire(proprietaire, transform.position, dir);
                         Reseau.Publier(go);
                     }
@@ -578,8 +587,8 @@ namespace BoomerangFPS.Boomerang
         /// </summary>
         public void LancerCommeSecondaire(Transform lanceur, Vector3 position, Vector3 direction)
         {
-            proprietaire = lanceur;
-            transform.position = position;
+            proprietaire = attaquant = lanceur;
+            transform.position = derniereFlaque = position;
             netIdLanceur = lanceur != null && lanceur.TryGetComponent(out NetworkIdentity id) ? id.netId : 0;
             positionLancement = position;
             directionVol = direction.normalized;
@@ -609,12 +618,12 @@ namespace BoomerangFPS.Boomerang
             Reseau.Detruire(gameObject);
         }
 
-        private void IgnorerCollisionsAvec(Transform cible)
+        private void IgnorerCollisionsAvec(Transform cible, bool ignorer = true)
         {
             if (cible == null) return;
             Collider monCollider = GetComponent<Collider>();
             foreach (Collider c in cible.GetComponentsInChildren<Collider>())
-                Physics.IgnoreCollision(monCollider, c, true);
+                Physics.IgnoreCollision(monCollider, c, ignorer);
         }
     }
 }

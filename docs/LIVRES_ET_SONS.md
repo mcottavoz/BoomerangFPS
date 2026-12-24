@@ -72,4 +72,3 @@ Si le modèle manque, l'ancien livre coloré reste affiché. L'icône de chaque 
 | `MusiqueCombat` | En partie : nerveuse (boucle) | 13.9 s |
 | `MusiqueTension` | Dernière élimination : même thème, plus vite et plus haut (boucle) | 12.2 s |
 
-Pas encore utilisés, en attente de la mécanique ou du branchement : `RattraperParfait`, `Parade`, `Esquive`.

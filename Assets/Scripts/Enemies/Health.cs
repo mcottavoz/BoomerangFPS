@@ -1,7 +1,10 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 using UnityEngine.Events;
+using BoomerangFPS.Combat;
 using BoomerangFPS.Network;
 
 namespace BoomerangFPS
@@ -47,13 +50,30 @@ namespace BoomerangFPS
         /// <summary>Serveur : dernier objet qui a infligé des dégâts (joueur, piège...). Remis à zéro à la réapparition.</summary>
         public GameObject DernierAttaquant { get; private set; }
 
+        /// <summary>Tous les objets vivants ou morts présents dans la scène (pour les zones et explosions, sans passer par la physique).</summary>
+        public static readonly List<Health> Actifs = new List<Health>();
+
+        public bool EstJoueur => joueur != null;
+        private JoueurReseau joueur; // null pour un ennemi
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ReinitialiserStatiques() => Actifs.Clear();
+
         private void Awake()
         {
+            joueur = GetComponent<JoueurReseau>();
             pvActuels = pvMax;
+        }
+
+        private void OnDisable()
+        {
+            Actifs.Remove(this);
+            brulure = null; // Unity arrête les coroutines d'un objet désactivé
         }
 
         private void OnEnable()
         {
+            Actifs.Add(this);
             // Réinitialise les PV à chaque activation (ex : réapparition d'un ennemi).
             // Seul celui qui a l'autorité le fait : sur un client, la valeur vient du serveur.
             if (Reseau.AAutorite(this))
@@ -73,6 +93,7 @@ namespace BoomerangFPS
         {
             if (!Reseau.AAutorite(this)) return;
             if (!EstEnVie) return;
+            if (joueur != null && joueur.BloqueDegats(degats, source)) return; // parade, esquive, bouclier, protection
 
             float ancien = pvActuels;
             pvActuels = Mathf.Max(0f, pvActuels - degats);
@@ -80,7 +101,7 @@ namespace BoomerangFPS
 
             if (debugDegats)
             {
-                Debug.Log($"💥 {gameObject.name} reçoit {degats:0.#} dégâts de {(source != null ? source.name : "inconnu")} → {pvActuels:0.#}/{pvMax} PV");
+                Journal.Log($"💥 {gameObject.name} reçoit {degats:0.#} dégâts de {(source != null ? source.name : "inconnu")} → {pvActuels:0.#}/{pvMax} PV");
             }
 
             NotifierChangement(ancien, pvActuels);
@@ -93,12 +114,64 @@ namespace BoomerangFPS
         /// </summary>
         private void SignalerAuxJoueurs(GameObject source, float degats)
         {
-            JoueurReseau victime = GetComponent<JoueurReseau>();
+            JoueurReseau victime = joueur;
             Vector3 positionSource = source != null ? source.transform.position : transform.position;
             if (victime != null) victime.SignalerDegatsRecus(positionSource, degats);
 
             JoueurReseau attaquant = source != null ? source.GetComponentInParent<JoueurReseau>() : null;
             if (attaquant != null && attaquant != victime) attaquant.SignalerTouche(!EstEnVie);
+        }
+
+        // ─────────────────────────────────────────────────────────
+        //  EFFETS DANS LA DURÉE (serveur)
+        // ─────────────────────────────────────────────────────────
+
+        private Coroutine brulure;
+        private float finBrulure, dpsBrulure;
+        private GameObject sourceBrulure;
+        private static readonly WaitForSeconds attenteBrulure = new WaitForSeconds(ReglesCombat.PasEffets);
+
+        /// <summary>
+        /// Fait brûler cette cible. Une nouvelle brûlure prolonge l'ancienne au lieu de s'y ajouter.
+        /// Dégâts 4 fois par seconde : avant, c'était à chaque image, soit autant de messages réseau.
+        /// </summary>
+        public void Bruler(float degatsParSeconde, float duree, GameObject source)
+        {
+            if (!Reseau.AAutorite(this) || !EstEnVie || duree <= 0f) return;
+            finBrulure = Mathf.Max(finBrulure, Time.time + duree);
+            dpsBrulure = degatsParSeconde;
+            sourceBrulure = source;
+            if (brulure == null && isActiveAndEnabled) brulure = StartCoroutine(Bruler());
+        }
+
+        private IEnumerator Bruler()
+        {
+            while (true)
+            {
+                yield return attenteBrulure;
+                if (!EstEnVie || Time.time > finBrulure + 0.05f) break;
+                RecevoirDegats(dpsBrulure * ReglesCombat.PasEffets, sourceBrulure);
+            }
+            brulure = null;
+        }
+
+        /// <summary>Ralentit cette cible, joueur ou ennemi (0 = figée).</summary>
+        public void Ralentir(float multiplicateur, float duree)
+        {
+            if (!Reseau.AAutorite(this) || !EstEnVie) return;
+            if (joueur != null) joueur.Ralentir(multiplicateur, duree);
+            else if (TryGetComponent(out EnemyAI ia)) ia.Ralentir(multiplicateur, duree);
+        }
+
+        /// <summary>Repousse cette cible depuis "origine" (recul en m/s, hauteur en m/s vers le haut).</summary>
+        public void Repousser(Vector3 origine, float recul, float hauteur = 0f)
+        {
+            if (!Reseau.AAutorite(this) || !EstEnVie) return;
+            Vector3 d = transform.position - origine;
+            d.y = 0f;
+            d = d.sqrMagnitude > 0.01f ? d.normalized : -transform.forward;
+            if (joueur != null) joueur.Pousser(d * recul + Vector3.up * hauteur);
+            else if (TryGetComponent(out UnityEngine.AI.NavMeshAgent agent) && agent.isActiveAndEnabled) agent.velocity = d * recul;
         }
 
         /// <summary>Soigne cet objet d'un certain montant (serveur uniquement).</summary>
@@ -120,6 +193,7 @@ namespace BoomerangFPS
             float ancien = pvActuels;
             pvActuels = pvMax;
             DernierAttaquant = null;
+            finBrulure = 0f;
             NotifierChangement(ancien, pvActuels);
         }
 
@@ -174,7 +248,7 @@ namespace BoomerangFPS
 
         private void Mourir()
         {
-            Debug.Log($"💀 {gameObject.name} est mort !");
+            Journal.Log($"💀 {gameObject.name} est mort !");
 
             // Serveur : annonce l'élimination à tous (fil des éliminations)
             if (Reseau.AAutorite(this))

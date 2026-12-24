@@ -23,7 +23,7 @@ namespace BoomerangFPS.Spells
             {
                 // prefabFlammes était ignoré avant : il est maintenant attaché au boomerang en vol
                 launcher.ActiverModeFeu(degatsParSeconde, dureeBrulure, prefabPatchFeu, prefabFlammes);
-                Debug.Log("🔥 Boomerang enflammé activé !");
+                Journal.Log("🔥 Boomerang enflammé activé !");
             }
         }
 

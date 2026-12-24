@@ -59,18 +59,20 @@ namespace BoomerangFPS.Spells
 
             string spellRemplace = null;
 
+            // Déjà possédé : on le renouvelle au lieu d'occuper deux cases. (Avec deux exemplaires, perdre le plus
+            // ancien coupait aussi l'effet de l'autre.)
+            for (int i = listeSpells.Count - 1; i >= 0; i--)
+                if (listeSpells[i].GetType() == nouveauSpell.GetType()) Retirer(i);
+
             // FIFO : retire le plus ancien si plein
             if (listeSpells.Count >= maxSpells)
             {
                 SpellBase ancien = listeSpells[0];
                 spellRemplace = ancien.nomSpell;
-                ancien.Desactiver(gameObject);
-                ancien.Reset();
-                listeSpells.RemoveAt(0);
-                if (idsSpells.Count > 0) idsSpells.RemoveAt(0);
+                Retirer(0);
 
                 if (debug)
-                    Debug.Log($"📤 Spell retiré : {spellRemplace}");
+                    Journal.Log($"📤 Spell retiré : {spellRemplace}");
             }
 
             // Clone + ajoute
@@ -82,12 +84,30 @@ namespace BoomerangFPS.Spells
             string message = spellRemplace != null
                 ? $"✨ '{spellRemplace}' remplacé par '{clone.nomSpell}'"
                 : $"✨ Spell obtenu : '{clone.nomSpell}'";
-            Debug.Log(message);
+            Journal.Log(message);
 
             // === ACTIVATION IMMÉDIATE ===
             clone.TenterActiver(gameObject);
 
             // Notifie l'UI
+            surChangementSpells?.Invoke(listeSpells);
+        }
+
+        /// <summary>Serveur : retire un spell et son effet.</summary>
+        private void Retirer(int index)
+        {
+            SpellBase spell = listeSpells[index];
+            spell.Desactiver(gameObject);
+            listeSpells.RemoveAt(index);
+            if (index < idsSpells.Count) idsSpells.RemoveAt(index);
+            Destroy(spell); // c'est une copie créée au ramassage : sans ça, elle resterait en mémoire
+        }
+
+        /// <summary>Serveur : ce spell vient de servir (ex : bouclier cassé), sa case se libère.</summary>
+        public void Consommer<T>() where T : SpellBase
+        {
+            for (int i = listeSpells.Count - 1; i >= 0; i--)
+                if (listeSpells[i] is T) Retirer(i);
             surChangementSpells?.Invoke(listeSpells);
         }
 

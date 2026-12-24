@@ -95,7 +95,7 @@ namespace BoomerangFPS.EditorTools
 
         /// <summary>
         /// Toutes les pièces du kit utilisent la même palette : on leur donne le même matériau.
-        /// Unity peut alors les regrouper (static batching) au lieu de les dessiner une par une.
+        /// Unity peut alors les dessiner par groupes (SRP Batcher et GPU Resident Drawer) au lieu d'une par une.
         /// </summary>
         private static Material MatiereCommune(GameObject modele)
         {

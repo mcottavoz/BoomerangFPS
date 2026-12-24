@@ -19,5 +19,11 @@ namespace BoomerangFPS.Spells
                 launcher.ActiverModeMulti(nombreBoomerangs, angleSeparation);
             }
         }
+
+        public override void Desactiver(GameObject joueur)
+        {
+            base.Desactiver(joueur);
+            if (joueur.TryGetComponent(out BoomerangLauncher launcher)) launcher.DesactiverModeMulti();
+        }
     }
 }

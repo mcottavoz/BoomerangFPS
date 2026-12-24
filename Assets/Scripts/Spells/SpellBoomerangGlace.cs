@@ -23,7 +23,7 @@ namespace BoomerangFPS.Spells
             if (launcher != null)
             {
                 launcher.ActiverModeGlace(dureeGel, prefabGlace);
-                Debug.Log("❄️ Boomerang de glace activé !");
+                Journal.Log("❄️ Boomerang de glace activé !");
             }
         }
 
