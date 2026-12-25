@@ -22,7 +22,7 @@ function fenetre(partition, options = {}) {
   w.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F11' || (i.alt && i.key === 'Enter'))) { w.setFullScreen(!w.isFullScreen()); e.preventDefault(); } });
   w.loadURL('app://jeu/'); return w;
 }
-app.whenReady().then(() => { Menu.setApplicationMenu(null); if (essai) return verifier(essai); const w = fenetre(); app.on('second-instance', () => { if (w.isMinimized()) w.restore(); w.focus(); }); });
+app.whenReady().then(() => { Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { label: 'Présentation', submenu: [{ role: 'togglefullscreen', label: 'Plein écran' }] }]) : null); /* sur Mac, Cmd+Q et Cmd+V passent par le menu */ if (essai) return verifier(essai); const w = fenetre(); app.on('second-instance', () => { if (w.isMinimized()) w.restore(); w.focus(); }); });
 app.on('window-all-closed', () => app.quit());
 
 // BoomerangFPS.exe --essai=<dossier> : deux joueurs créent un salon sur le vrai serveur, jouent, et le résultat est écrit dans le dossier.

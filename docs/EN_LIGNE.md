@@ -10,7 +10,7 @@ C'est un code séparé du jeu Unity, qui a son propre multijoueur (Mirror et Ste
 F11 passe en fenêtre. Pour désinstaller : Paramètres de Windows, Applications.
 
 ## Fabriquer le .exe
-GitHub le fait à chaque envoi qui touche `Jeu` ou `Serveur/public` (`.github/workflows/jeu-windows.yml`) :
+GitHub le fait à chaque envoi qui touche `Jeu` ou `Serveur/public` (`.github/workflows/jeu.yml`) :
 fabrication, installation, partie à deux sur le vrai serveur, puis mise en téléchargement si tout marche.
 Les captures du dernier essai sont dans la version « Contrôle automatique ».
 Sur un PC avec Node : `cd Jeu && npm install && npm start`.
