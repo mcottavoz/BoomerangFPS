@@ -1,0 +1,18 @@
+{
+  "name": "boomerangfps-en-ligne",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Essai web de BoomerangFPS : sert la page et relie les joueurs d'un même salon.",
+  "main": "serveur.js",
+  "scripts": {
+    "start": "node serveur.js",
+    "test": "node test.js",
+    "copier": "cp ../Outils/PagesWeb/demo/index.html ../Outils/PagesWeb/demo/jeu.js ../Outils/PagesWeb/commun/vue.js public/"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

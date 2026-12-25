@@ -74,6 +74,25 @@ namespace BoomerangFPS.Player
             finImpulsion = Time.time + 0.15f;
         }
 
+        /// <summary>Recul après un coup : s'ajoute au mouvement. Le saut n'est jamais freiné par un recul plus faible.</summary>
+        public void Pousser(Vector3 vitesse)
+        {
+            elan += new Vector3(vitesse.x, 0f, vitesse.z);
+            if (vitesse.y <= 0f) return;
+            velociteVerticale.y = Mathf.Max(velociteVerticale.y, vitesse.y);
+            derniereFoisAuSol = -999f;
+            finImpulsion = Time.time + 0.15f;
+        }
+
+        /// <summary>Esquive : élan dans la direction des touches (vers l'arrière si on ne bouge pas).</summary>
+        public void Elancer(float vitesse)
+        {
+            Vector2 input = moveAction != null ? moveAction.ReadValue<Vector2>() : Vector2.zero;
+            Vector3 d = transform.right * input.x + transform.forward * input.y;
+            if (d.sqrMagnitude < 0.01f) d = -transform.forward;
+            elan = d.normalized * (estAuSol ? vitesse : vitesse * 0.55f); // en l'air rien ne freine : élan réduit
+        }
+
         // === Ralentissement (lenteur, gel) ===
         private float multiplicateurRalenti = 1f;
         private float finRalentissement = -1f;
@@ -90,6 +109,13 @@ namespace BoomerangFPS.Player
             bool dejaRalenti = Time.time < finRalentissement;
             multiplicateurRalenti = dejaRalenti ? Mathf.Min(multiplicateurRalenti, multiplicateur) : multiplicateur;
             finRalentissement = Mathf.Max(finRalentissement, Time.time + duree);
+        }
+
+        /// <summary>Réapparition : plus de chute, d'élan ni de gel de la vie d'avant.</summary>
+        public void Reinitialiser()
+        {
+            velociteVerticale = elan = Vector3.zero;
+            finRalentissement = finImpulsion = -1f;
         }
 
         private void Awake()
@@ -115,8 +141,12 @@ namespace BoomerangFPS.Player
         {
             VerifierSol();
             SuivrePlateforme();
-            GererDeplacementHorizontal();
+            Vector3 horizontal = LireDeplacementHorizontal();
             GererSautEtGravite();
+
+            // Un seul Move par image : chaque appel balaie toute la capsule contre le décor, c'est le calcul le plus cher ici
+            CollisionFlags contacts = characterController.Move((horizontal + velociteVerticale) * Time.deltaTime);
+            if ((contacts & CollisionFlags.Above) != 0 && velociteVerticale.y > 0f) velociteVerticale.y = 0f; // plafond
         }
 
         /// <summary>
@@ -125,7 +155,7 @@ namespace BoomerangFPS.Player
         /// </summary>
         private void SuivrePlateforme()
         {
-            if (!estAuSol) return;
+            if (!estAuSol || Arena.PlateformeMovante.Nombre == 0) return; // rien à chercher dans une arène sans plateforme
             if (!Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 0.8f,
                                  groundLayer, QueryTriggerInteraction.Ignore)) return;
 
@@ -151,9 +181,9 @@ namespace BoomerangFPS.Player
         }
 
         /// <summary>
-        /// Lit l'input WASD et déplace le joueur dans la direction où il regarde.
+        /// Lit les touches : vitesse voulue dans la direction où regarde le joueur, plus l'élan.
         /// </summary>
-        private void GererDeplacementHorizontal()
+        private Vector3 LireDeplacementHorizontal()
         {
             Vector2 input = moveAction.ReadValue<Vector2>();
             Vector3 direction = transform.right * input.x + transform.forward * input.y;
@@ -161,7 +191,7 @@ namespace BoomerangFPS.Player
             // L'élan d'un tremplin s'estompe vite au sol, lentement en l'air
             elan = Vector3.MoveTowards(elan, Vector3.zero, (estAuSol ? 25f : 3f) * Time.deltaTime);
 
-            characterController.Move((direction * vitesseMarche * MultiplicateurVitesse + elan) * Time.deltaTime);
+            return direction * (vitesseMarche * MultiplicateurVitesse) + elan;
         }
 
         /// <summary>
@@ -198,9 +228,6 @@ namespace BoomerangFPS.Player
             {
                 velociteVerticale.y -= gravite * Time.deltaTime;
             }
-
-            // Applique la vélocité verticale
-            characterController.Move(velociteVerticale * Time.deltaTime);
         }
 
         /// <summary>

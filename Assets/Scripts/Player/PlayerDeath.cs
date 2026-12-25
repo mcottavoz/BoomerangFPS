@@ -44,7 +44,7 @@ namespace BoomerangFPS.Player
         {
             EstMort = true;
             DebutMort = Time.time;
-            Debug.Log("💀 Le joueur est mort !");
+            Journal.Log("💀 Le joueur est mort !");
 
             if (Reseau.EstControleIci(this))
                 CouperControlesLocaux();
@@ -72,7 +72,7 @@ namespace BoomerangFPS.Player
             if (tueur != null && tueur != moi)
             {
                 tueur.AjouterKill();
-                Debug.Log($"☠️ {tueur.Pseudo} a éliminé {(moi != null ? moi.Pseudo : name)}");
+                Journal.Log($"☠️ {tueur.Pseudo} a éliminé {(moi != null ? moi.Pseudo : name)}");
             }
         }
 
@@ -100,6 +100,8 @@ namespace BoomerangFPS.Player
             Quaternion rotation = point != null ? point.rotation : transform.rotation;
 
             health.Reinitialiser();
+            JoueurReseau moi = GetComponent<JoueurReseau>();
+            if (moi != null) moi.Proteger(Combat.ReglesCombat.ProtectionApparition);
 
             if (Reseau.EnLigne)
                 RpcReapparaitre(position, rotation);
@@ -127,7 +129,11 @@ namespace BoomerangFPS.Player
             transform.SetPositionAndRotation(position, rotation);
             if (cc != null) cc.enabled = true;
 
-            if (scriptMouvement != null) scriptMouvement.enabled = true;
+            if (scriptMouvement != null)
+            {
+                scriptMouvement.Reinitialiser();
+                scriptMouvement.enabled = true;
+            }
             if (scriptLancer != null) scriptLancer.enabled = true;
             PlayerLook look = GetComponent<PlayerLook>();
             if (look != null) look.enabled = true;
@@ -135,12 +141,12 @@ namespace BoomerangFPS.Player
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
 
-            Debug.Log("✨ Réapparition !");
+            Journal.Log("✨ Réapparition !");
         }
 
         public void Recommencer()
         {
-            Debug.Log("🔄 Recommencer !");
+            Journal.Log("🔄 Recommencer !");
 
             // Réinitialise le curseur avant de recharger
             Cursor.lockState = CursorLockMode.None;

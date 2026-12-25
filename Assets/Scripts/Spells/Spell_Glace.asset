@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellBoomerangGlace
   nomSpell: Boomerang de Glace
   description: "Laisse une tra\xEEn\xE9e glac\xE9e qui g\xE8le les ennemis"
-  icone: {fileID: 0}
+  icone: {fileID: 21300000, guid: dbe3d5a41f53bd422ff7c08aa05384eb, type: 3}
   type: 0
   couleur: {r: 0.4, g: 0.8, b: 1, a: 1}
   cooldown: 0

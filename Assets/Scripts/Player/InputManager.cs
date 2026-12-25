@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace BoomerangFPS.Player
 {
@@ -30,6 +31,19 @@ namespace BoomerangFPS.Player
 
         public PlayerInputActions Actions { get; private set; }
 
+        // Actions de combat, créées par code (pas besoin de modifier l'asset PlayerInputActions)
+        public InputAction Parade { get; private set; }
+        public InputAction Esquive { get; private set; }
+        public InputAction Pouvoir { get; private set; }
+
+        private static InputAction Bouton(string nom, string clavierSouris, string manette)
+        {
+            var action = new InputAction(nom, InputActionType.Button, clavierSouris);
+            action.AddBinding(manette);
+            action.Enable();
+            return action;
+        }
+
         private void Awake()
         {
             // Un seul InputManager : un doublon retire seulement CE composant, jamais son GameObject
@@ -42,8 +56,11 @@ namespace BoomerangFPS.Player
             instance = this;
             Actions = new PlayerInputActions();
             Actions.Player.Enable();
+            Parade = Bouton("Parade", "<Mouse>/rightButton", "<Gamepad>/leftTrigger");
+            Esquive = Bouton("Esquive", "<Keyboard>/leftShift", "<Gamepad>/buttonEast");
+            Pouvoir = Bouton("Pouvoir", "<Keyboard>/e", "<Gamepad>/buttonNorth");
 
-            Debug.Log("✅ InputManager initialisé !");
+            Journal.Log("✅ InputManager initialisé !");
         }
 
         private void OnDestroy()
@@ -51,6 +68,9 @@ namespace BoomerangFPS.Player
             if (instance == this)
             {
                 Actions?.Dispose();
+                Parade?.Dispose();
+                Esquive?.Dispose();
+                Pouvoir?.Dispose();
                 instance = null;
             }
         }

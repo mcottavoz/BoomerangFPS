@@ -39,7 +39,7 @@ namespace BoomerangFPS.Spells
             if (!demarre)
             {
                 demarre = true;
-                Debug.Log($"📖 BookSpawner démarré ! Points: {pointsDeSpawn?.Length}");
+                Journal.Log($"📖 BookSpawner démarré ! Points: {pointsDeSpawn?.Length}");
                 SpawnerLivres();
             }
 
@@ -65,7 +65,7 @@ namespace BoomerangFPS.Spells
             int livresActifs = pointsOccupes.Count;
             int aSpawner = nombreLivresSimultanes - livresActifs;
 
-            Debug.Log($"📖 Spawn : {livresActifs} livres actifs, {aSpawner} à spawner");
+            Journal.Log($"📖 Spawn : {livresActifs} livres actifs, {aSpawner} à spawner");
 
             for (int i = 0; i < aSpawner; i++)
             {
@@ -75,7 +75,7 @@ namespace BoomerangFPS.Spells
                     // Créé chez tous les joueurs (le prefab doit être dans "Spawn Prefabs" du NetworkManager)
                     GameObject livre = Reseau.Apparaitre(prefabLivre, point.position, Quaternion.identity);
                     pointsOccupes[point] = livre;
-                    Debug.Log($"📖 Livre spawné à {point.position}");
+                    Journal.Log($"📖 Livre spawné à {point.position}");
                 }
             }
         }

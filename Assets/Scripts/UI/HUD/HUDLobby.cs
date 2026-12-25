@@ -71,6 +71,22 @@ namespace BoomerangFPS.UI
             if (racine.gameObject.activeSelf != visible) racine.gameObject.SetActive(visible);
             if (!visible) return;
 
+            var clavier = UnityEngine.InputSystem.Keyboard.current;
+            if (SteamBoomerang.DansUnLobby && clavier != null && clavier.fKey.wasPressedThisFrame) SteamBoomerang.Inviter();
+
+            // La liste des joueurs change rarement : 5 fois par seconde suffisent (le compte à rebours reste animé à chaque image)
+            if (Time.unscaledTime >= prochaineListe)
+            {
+                prochaineListe = Time.unscaledTime + 0.2f;
+                MajListe(lobby);
+            }
+            MajDecompte(lobby);
+        }
+
+        private float prochaineListe;
+
+        private void MajListe(LobbyManager lobby)
+        {
             List<JoueurReseau> joueurs = JoueurReseau.Tous.Where(j => j != null).Take(MaxLignes).ToList();
             int max = NetworkManager.singleton != null ? NetworkManager.singleton.maxConnections : MaxLignes;
             int prets = joueurs.Count(j => lobby.VoteDe(j) != null);
@@ -92,11 +108,15 @@ namespace BoomerangFPS.UI
                     : $"<color=#{ThemeUI.Hex(ThemeUI.TexteDoux)}>en attente</color>";
             }
 
-            bool hote = NetworkServer.active && NetworkServer.listen;
-            adresse.text = hote ? $"Ton adresse pour tes amis : <color=#{ThemeUI.Hex(ThemeUI.AccentClair)}><b>{lobby.AdresseLocale}</b></color>" : "";
+            bool steam = SteamBoomerang.DansUnLobby;
+            bool hote = steam || (NetworkServer.active && NetworkServer.listen);
+            adresse.text = steam ? $"<color=#{ThemeUI.Hex(ThemeUI.AccentClair)}><b>F</b></color> : inviter des amis Steam" : hote ? $"Ton adresse pour tes amis : <color=#{ThemeUI.Hex(ThemeUI.AccentClair)}><b>{lobby.AdresseLocale}</b></color>" : "";
             float hauteur = 66 + joueurs.Count * 40 + (hote ? 44 : 12);
             cadre.sizeDelta = new Vector2(cadre.sizeDelta.x, hauteur);
+        }
 
+        private void MajDecompte(LobbyManager lobby)
+        {
             // Consigne, ou compte à rebours qui "pulse" à chaque seconde
             bool decompte = lobby.EnCompteRebours;
             consigne.gameObject.SetActive(!decompte);

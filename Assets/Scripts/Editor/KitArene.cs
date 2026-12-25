@@ -248,6 +248,7 @@ namespace BoomerangFPS.EditorTools
             public readonly Transform racine, geometrie, pieges, apparitions, livres;
             public readonly Material sol, mur, deco, accent;
             private readonly Scene scene;
+            private Transform decor;
 
             public Constructeur(Scene scene, Theme theme)
             {
@@ -373,6 +374,60 @@ namespace BoomerangFPS.EditorTools
                 var p = new GameObject($"PointLivre_{livres.childCount + 1}");
                 p.transform.SetParent(livres, false);
                 p.transform.position = piedSol + Vector3.up * 1f;
+            }
+
+            /// <summary>Boîte de collision invisible (le décor visible est posé séparément).</summary>
+            public void Collision(Vector3 centre, Vector3 taille, Quaternion rotation, bool sol)
+            {
+                var go = new GameObject(sol ? "ColSol" : "Col") { layer = sol ? LayerSol : 0 };
+                go.transform.SetParent(geometrie, false);
+                go.transform.SetPositionAndRotation(centre, rotation);
+                go.AddComponent<BoxCollider>().size = taille;
+                Statique(go);
+            }
+
+            /// <summary>
+            /// Pièce de décor (.glb) : visuel seulement, sans collision.
+            /// modeleLoin : version allégée affichée au-delà d'une quinzaine de mètres (peut être null).
+            /// </summary>
+            public void Decor(GameObject modele, GameObject modeleLoin, Vector3 position, float rotationY, Vector3 echelle, Material matiere)
+            {
+                if (decor == null) decor = Enfant("Decor");
+                if (modeleLoin == null) { Poser(modele, decor, position, rotationY, echelle, matiere); return; }
+
+                // Concept Unity : un LODGroup choisit la version à dessiner selon la place que l'objet prend à l'écran
+                var groupe = new GameObject(modele.name);
+                groupe.transform.SetParent(decor, false);
+                groupe.transform.SetPositionAndRotation(position, Quaternion.Euler(0, rotationY, 0));
+                Renderer[] pres = Poser(modele, groupe.transform, position, rotationY, echelle, matiere);
+                Renderer[] loin = Poser(modeleLoin, groupe.transform, position, rotationY, echelle, matiere);
+                var lod = groupe.AddComponent<LODGroup>();
+                lod.SetLODs(new[] { new LOD(0.5f, pres), new LOD(0.01f, loin) });
+                lod.RecalculateBounds();
+
+                // Part de l'écran qu'occupe l'objet à DistanceLoin, avec le champ de vision par défaut (75°)
+                const float distanceLoin = 15f;
+                float seuil = Mathf.Clamp(lod.size / (2f * distanceLoin * Mathf.Tan(37.5f * Mathf.Deg2Rad)), 0.012f, 0.9f);
+                lod.SetLODs(new[] { new LOD(seuil, pres), new LOD(Mathf.Min(0.006f, seuil * 0.4f), loin) });
+            }
+
+            private Renderer[] Poser(GameObject modele, Transform parent, Vector3 position, float rotationY, Vector3 echelle, Material matiere)
+            {
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(modele, scene);
+                go.transform.SetParent(parent, false);
+                go.transform.SetPositionAndRotation(position, Quaternion.Euler(0, rotationY, 0));
+                go.transform.localScale = echelle;
+                foreach (Renderer r in go.GetComponentsInChildren<Renderer>())
+                {
+                    r.sharedMaterial = matiere;
+                    // Une fleur ou un caillou n'a pas besoin d'ombre portée : des centaines d'objets en moins à dessiner deux fois
+                    if (r.bounds.size.magnitude < 1.2f) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                // Pas de BatchingStatic : le « GPU Resident Drawer » activé dans PC_RPAsset regroupe tout seul les pièces
+                // identiques, mais il ignore les objets déjà fusionnés (et la fusion copierait 400 000 triangles en mémoire)
+                foreach (Transform t in go.GetComponentsInChildren<Transform>())
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.ContributeGI | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+                return go.GetComponentsInChildren<Renderer>();
             }
 
             // ─── Pièges (instances des prefabs du kit) ───

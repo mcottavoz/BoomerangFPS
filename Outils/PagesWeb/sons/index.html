@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sons BoomerangFPS</title>
+<meta name="claude:search" content="Planche d'écoute des 43 sons et musiques d'un jeu de boomerang : lancer, vol, rebond, explosion, gel, portail, interface, et trois musiques en boucle (menu, combat, tension). On clique sur un son pour l'entendre. Style table de bruitage, fond jaune et gros boutons bleu nuit.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffc83d;--ink:#1d1838;--b:#1d1838;--rouge:#e8432e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 48px}
+h1{margin:0;font-size:clamp(32px,6vw,52px);line-height:1.05}
+h2{margin:28px 0 10px;font-size:22px}
+p{margin:6px 0 0;max-width:62ch}
+button{font:inherit;text-align:left;border:0;border-radius:14px;background:var(--b);color:#fff6df;padding:12px 14px;min-height:72px;cursor:pointer;display:grid;gap:2px;align-content:center;width:100%;position:relative;overflow:hidden}
+button b{font-weight:500;font-size:17px;overflow-wrap:anywhere}button span{font-size:14px;color:#cfc6ea}
+button i{position:absolute;left:0;bottom:0;height:5px;width:0;background:var(--bg)}
+button[aria-pressed=true]{background:var(--rouge)}button[aria-pressed=true] span{color:#ffe3dc}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px}
+.g.mus{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}.mus button{min-height:110px}.mus b{font-size:24px}
+label{display:flex;gap:10px;align-items:center;margin-top:14px;font-weight:500}input{accent-color:var(--rouge);width:200px;height:44px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body><main><h1>Bruits et musiques</h1><p>Clique pour écouter, reclique pour arrêter. Les sons marqués « boucle » tournent jusqu'à l'arrêt.</p><label>Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.7"></label><div id="liste">Chargement…</div></main>
+<script>
+{
+const vol=document.getElementById('vol'),liste=document.getElementById('liste');let a=null,bt=null;
+const espace=n=>n.replace(/^UI/,'Interface ').replace(/^Musique/,'').replace(/([a-z])([A-Z0-9])/g,'$1 $2');
+function stop(){if(a){a.pause();a=null}if(bt){bt.setAttribute('aria-pressed','false');bt.querySelector('i').style.width=0;bt=null}}
+fetch('sons.json').then(r=>r.json()).then(d=>{
+  const cats=[...new Set(d.map(s=>s.cat))].sort((x,y)=>/usique/.test(y)-/usique/.test(x));liste.textContent='';
+  for(const c of cats){const h=document.createElement('h2');h.textContent=c;const g=document.createElement('div');g.className='g'+(/usique/.test(c)?' mus':'');
+    for(const s of d.filter(x=>x.cat===c)){const b=document.createElement('button');b.setAttribute('aria-pressed','false');const n=document.createElement('b'),p=document.createElement('span');n.textContent=espace(s.nom);p.textContent=`${s.desc} · ${s.duree.toLocaleString('fr-FR',{maximumFractionDigits:1})} s${s.boucle?', boucle':''}`;b.append(n,p,document.createElement('i'));
+      b.onclick=()=>{const meme=bt===b;stop();if(meme)return;const x=new Audio(s.url??=URL.createObjectURL(new Blob([Uint8Array.from(atob(s.b64),c=>c.charCodeAt(0))],{type:'audio/mpeg'})));x.loop=s.boucle;x.volume=+vol.value;a=x;bt=b;b.setAttribute('aria-pressed','true');x.ontimeupdate=()=>{if(a===x)b.querySelector('i').style.width=x.currentTime/(x.duration||s.duree)*100+'%'};x.onended=()=>{if(a===x)stop()};x.play().catch(()=>{if(a===x)stop()})};g.append(b)}
+    liste.append(h,g)}
+}).catch(e=>{liste.textContent='Erreur : '+e.message});
+vol.oninput=()=>{if(a)a.volume=+vol.value};
+}
+</script>
+</body>
+</html>

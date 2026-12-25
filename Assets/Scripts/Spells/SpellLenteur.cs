@@ -17,7 +17,7 @@ namespace BoomerangFPS.Spells
             if (reseau != null)
             {
                 reseau.Ralentir(multiplicateurVitesse, duree);
-                Debug.Log("💀 Malédiction de lenteur !");
+                Journal.Log("💀 Malédiction de lenteur !");
                 return;
             }
 

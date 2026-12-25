@@ -30,6 +30,7 @@ namespace BoomerangFPS.Arena
 
         private Vector3 depart;
         private BoxCollider box;
+        private bool ecrasait;
 
         private void Awake()
         {
@@ -63,6 +64,10 @@ namespace BoomerangFPS.Arena
             else avance = 1f - Doux((t - dureePause) / dureeRetour);
 
             transform.position = depart + course * avance;
+
+            // Le choc s'entend au moment où le mur arrive en bout de course
+            if (ecrasait && !ecrase) BoomerangFPS.Game.SonsJeu.Jouer("Ecraseur", transform.position);
+            ecrasait = ecrase;
 
             if (rendu != null)
             {

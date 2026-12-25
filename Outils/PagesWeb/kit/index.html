@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kit de décor BoomerangFPS</title>
+<meta name="claude:search" content="Visionneuse 3D de trois arènes de jeu low-poly (jardin fleuri, temple gelé, place de marché) et des 81 pièces de décor qui les composent : sols, murs, structures, accessoires, fleurs. On tourne autour, on descend à hauteur de joueur, on affiche collisions, livres et points d'apparition. Façon catalogue de kit modulaire.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#123534;--bg2:#0d2928;--ink:#f3ede3;--mut:#a9c3bf;--acc:#f08a3c;--line:#2a5452}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#184442;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#1b120c;font-weight:500}
+:focus-visible{outline:3px solid #ffd2a8;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:1320px;margin:0 auto;padding:20px}
+h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05}
+#desc{margin:4px 0 12px;color:var(--mut)}
+#scene{position:relative}
+#vue{width:100%;height:min(72vh,700px);display:block;border-radius:18px;background:radial-gradient(ellipse at 50% 40%,#1d4a48,var(--bg2) 70%);touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center}
+.l{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.l label{display:flex;gap:8px;align-items:center;min-height:44px;padding-right:8px}
+input{width:20px;height:20px;accent-color:var(--acc)}
+#pieces h2{margin:22px 0 8px;font-size:18px;font-weight:500}
+#pieces .l{margin:0}
+</style>
+<main>
+  <h1 id="titre">Trois arènes</h1><p id="desc">81 pièces modulaires, une seule matière.</p>
+  <div id="scene"><canvas id="vue" aria-label="Arène ou pièce en 3D"></canvas><div id="load">Chargement…</div></div>
+  <div class="l" id="arenes"><button data-a="Jardin">Le Jardin</button><button data-a="Temple">Le Temple gelé</button><button data-a="Marche">Le Marché</button></div>
+  <div class="l"><button id="haut" aria-pressed="true">Vue d'ensemble</button><button id="bas" aria-pressed="false">Hauteur de joueur</button>
+    <label><input type="checkbox" id="turn" checked> Rotation auto</label><label><input type="checkbox" id="col"> Collisions</label></div>
+  <div id="pieces"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="vue.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);const {r:R,cam}=Vue.rendu($('vue'),42,.05,300);
+const S=new THREE.Scene(),ctl=new THREE.OrbitControls(cam,$('vue'));ctl.enableDamping=true;ctl.maxPolarAngle=1.54;ctl.autoRotateSpeed=.5;
+const PLANS=fetch('plans.json').then(r=>r.json());let groupe=null,lum=null,cols=null,mix=[],n0=0,cur='Jardin',plan=null,piece=false,KIT=[],pret=false;
+function vider(){if(groupe)S.remove(groupe);if(lum)S.remove(lum);groupe=lum=cols=null;mix=[];S.background=S.fog=null}
+async function arene(cle){
+  const n=++n0;const p=(await PLANS).find(x=>x.cle===cle),g=await Vue.arene(p);
+  await Promise.all([...p.livres.map(async(l,i)=>{const m=await Vue.modele('Livre_'+SPELLS[i%8].f);m.scene.position.set(l[0],l[1]+1.15,l[2]);m.scene.scale.setScalar(1.25);const a=Vue.animer(m);a.jouer('Flotte',0);mix.push([n,a.mixer]);g.add(m.scene)}),
+    ...p.apparitions.map(async(a,i)=>{if(!i)return;// place de la caméra à hauteur de joueur
+      const d=PERSOS[i%6],q=await Vue.personnage({perso:d.f,variante:0,boom:d.boom});q.objet.position.set(...a);q.objet.rotation.y=Math.atan2(-a[0],-a[2]);q.objet.scale.setScalar(1.18);q.anim.jouer(i%2?'Danse':'Idle',0);mix.push([n,q.anim.mixer]);g.add(q.objet)})]);
+  for(const t of p.tremplins){const m=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.2,.16,20),new THREE.MeshStandardMaterial({color:0x33e6ff,emissive:0x116677}));m.position.set(t.p[0],.08,t.p[2]);g.add(m)}
+  if(n!==n0)return;const garde=mix.filter(m=>m[0]===n);vider();mix=garde;plan=p;cur=cle;piece=false;groupe=g;S.add(g);lum=Vue.ambiance(S,p,R);
+  cols=new THREE.Group();for(const c of p.collisions){const m=new THREE.Mesh(new THREE.BoxGeometry(...c.t),new THREE.MeshBasicMaterial({color:c.sol?0x33ff88:0xff4466,wireframe:true}));m.position.set(...c.c);m.rotation.set(c.rx*Math.PI/180,c.r*Math.PI/180,0,'YXZ');cols.add(m)}cols.visible=$('col').checked;g.add(cols);
+  $('titre').textContent=p.nom;$('desc').textContent=`${p.description} ${p.taille} × ${p.taille} m, ${p.pieces.length} pièces.`;vue(false);marquer();
+}
+function vue(bas){if(piece)return;$('haut').setAttribute('aria-pressed',!bas);$('bas').setAttribute('aria-pressed',bas);
+  if(bas){const a=plan.apparitions[0];cam.position.set(a[0],1.75,a[2]);ctl.target.set(a[0]*.86,1.7,a[2]*.86)}else{const r=plan.taille;cam.position.set(r*.55,r*.55,r*.72);ctl.target.set(0,0,0)}ctl.update()}
+async function voir(nom){const n=++n0,m=await Vue.modele(nom);if(n!==n0)return;vider();piece=true;cur=nom;groupe=m.scene;S.add(groupe);const k=KIT.find(x=>x.nom===nom);
+  lum=new THREE.Group();lum.add(new THREE.HemisphereLight(0xfff3e0,0x2b4f4c,.85));const r=Math.max(...k.taille,1.6),s=new THREE.DirectionalLight(0xffffff,1.25);s.position.set(r,r*2,r*1.4);s.castShadow=true;s.shadow.normalBias=.03;s.shadow.mapSize.set(1024,1024);Object.assign(s.shadow.camera,{left:-r,right:r,top:r,bottom:-r,far:r*6});lum.add(s);S.add(lum);R.shadowMap.needsUpdate=true;
+  const c=new THREE.Box3().setFromObject(groupe).getCenter(new THREE.Vector3());ctl.target.copy(c);cam.position.set(c.x+r*.9,c.y+r*.75,c.z+r*1.5);ctl.update();
+  $('titre').textContent=nom.replace(/_/g,' ');$('desc').textContent=`${k.desc}. ${k.taille.map(x=>x.toLocaleString('fr-FR')).join(' × ')} m, ${k.tris.toLocaleString('fr-FR')} triangles.`;marquer();scrollTo({top:0,behavior:'smooth'})}
+function marquer(){document.querySelectorAll('[data-a],[data-n]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.a||b.dataset.n)===cur));$('haut').disabled=$('bas').disabled=piece}
+const err=e=>{$('desc').textContent='Erreur : '+e.message};
+$('arenes').onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(a&&pret){$('desc').textContent='Chargement…';arene(a).catch(err)}};
+$('pieces').onclick=e=>{const n=e.target.closest('button')?.dataset.n;if(n&&pret)voir(n).catch(err)};
+$('haut').onclick=()=>pret&&vue(false);$('bas').onclick=()=>pret&&vue(true);$('col').onchange=e=>{if(cols)cols.visible=e.target.checked};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)$('turn').checked=false;
+function image(dt){mix.forEach(m=>m[1].update(dt));ctl.autoRotate=$('turn').checked;ctl.update();R.render(S,cam)}
+let av=0;const boucle=h=>{requestAnimationFrame(boucle);if(window.__stop)return;const dt=Math.min(.05,(h-av)/1000||0);av=h;image(dt)};
+window.__dbg={image,arene,voir,vue,get pret(){return pret}};
+(async()=>{KIT=await(await fetch('pieces.json')).json();const cats=[...new Set(KIT.map(k=>k.cat))];
+  $('pieces').innerHTML=cats.map(c=>`<h2>${c}</h2><div class="l">${KIT.filter(k=>k.cat===c).map(k=>`<button data-n="${k.nom}">${k.nom.replace(/_/g,' ')}</button>`).join('')}</div>`).join('');
+  const mo=[0,0],suivi=k=>n=>{mo[k]=n;$('load').textContent=`Chargement… ${((mo[0]+mo[1])/1048576).toFixed(1)} Mo`};await Promise.all([Vue.paquet('decor',suivi(0)),Vue.paquet('persos',suivi(1))]);await arene('Jardin');pret=true;$('load').remove();requestAnimationFrame(boucle)})().catch(err);
+}
+</script>
+</body>
+</html>

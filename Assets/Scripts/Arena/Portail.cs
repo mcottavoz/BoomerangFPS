@@ -57,7 +57,9 @@ namespace BoomerangFPS.Arena
                 // Active le cooldown sur le portail de sortie (évite le ping-pong)
                 portailSortie.derniereTeleportation = Time.time;
 
-                Debug.Log($"🌀 {other.name} téléporté !");
+                BoomerangFPS.Game.SonsJeu.Jouer("Portail", transform.position);
+                BoomerangFPS.Game.SonsJeu.Jouer("Portail", portailSortie.transform.position);
+                Journal.Log($"🌀 {other.name} téléporté !");
             }
         }
 

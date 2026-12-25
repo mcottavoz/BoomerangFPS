@@ -12,7 +12,7 @@ namespace BoomerangFPS.Spells
             if (launcher != null)
             {
                 launcher.ActiverInversionProchainLancer();
-                Debug.Log("🎯 Inversion de contrôle !");
+                Journal.Log("🎯 Inversion de contrôle !");
             }
         }
     }

@@ -15,11 +15,12 @@ using BoomerangFPS.UI;
 namespace BoomerangFPS.EditorTools
 {
     /// <summary>
-    /// Phase 4 : génère les 3 arènes multijoueur à partir du kit (KitArene).
+    /// Phase 4 : génère les arènes multijoueur à partir du kit (KitArene).
     ///
     ///  • La Fosse   : arène carrée, tour centrale entourée de pics, coins surélevés, murs écraseurs.
     ///  • Le Volcan  : îles au-dessus de la lave, plateformes mobiles, ponts balayés, portails.
     ///  • Le Moulin  : octogone, grand balayeur central, estrades atteintes par tremplins.
+    ///  • Le Jardin, Le Temple gelé, Le Marché : arènes décorées, décrites dans Assets/Data/Plans (PlansDecor).
     ///
     /// Chaque arène reçoit : points d'apparition (6), livres de sorts, règles multi (PartieReseau),
     /// menu Échap, ennemis en solo (+ NavMesh cuit), zone mortelle sous la carte, lumière et ambiance.
@@ -44,7 +45,29 @@ namespace BoomerangFPS.EditorTools
             public float rayonEnnemis;
         }
 
-        private static List<DefArene> Arenes => new List<DefArene>
+        /// <summary>Arènes en blocs (ci-dessous) puis arènes décorées (plans JSON, voir PlansDecor).</summary>
+        private static List<DefArene> Arenes
+        {
+            get
+            {
+                List<DefArene> toutes = ArenesEnBlocs;
+                int ordre = 40;
+                foreach (PlansDecor.Plan plan in PlansDecor.Charger())
+                {
+                    PlansDecor.Plan p = plan;
+                    toutes.Add(new DefArene
+                    {
+                        fichier = "Carte_" + p.cle, scene = $"Assets/Scenes/Arene_{p.cle}.unity", nom = p.nom, ordre = ordre,
+                        couleur = PlansDecor.Couleur(p.couleur), rayonEnnemis = p.taille * 0.4f, description = p.description,
+                        theme = PlansDecor.Theme(p), construire = c => PlansDecor.Construire(p, c),
+                    });
+                    ordre += 10;
+                }
+                return toutes;
+            }
+        }
+
+        private static List<DefArene> ArenesEnBlocs => new List<DefArene>
         {
             new DefArene
             {
@@ -100,7 +123,7 @@ namespace BoomerangFPS.EditorTools
         //  MENUS
         // ─────────────────────────────────────────────────────────
 
-        [MenuItem("BoomerangFPS/Régénérer les 3 arènes (efface leurs retouches)", priority = 20)]
+        [MenuItem("BoomerangFPS/Régénérer toutes les arènes (efface leurs retouches)", priority = 20)]
         public static void Regenerer()
         {
             if (EditorApplication.isPlaying) return;
@@ -112,7 +135,7 @@ namespace BoomerangFPS.EditorTools
             var rapport = new StringBuilder();
             var avertissements = new List<string>();
             Generer(true, rapport, avertissements);
-            Debug.Log("Arènes régénérées :\n" + rapport);
+            Journal.Log("Arènes régénérées :\n" + rapport);
 
             // Puis la configuration complète (lobby, NetworkManager, scènes du build)
             Phase2ConfigurerFlux.Executer();

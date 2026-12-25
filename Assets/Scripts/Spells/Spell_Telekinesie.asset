@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: Spell_Telekinesie
   m_EditorClassIdentifier: Assembly-CSharp::BoomerangFPS.Spells.SpellTelekinesie
   nomSpell: "T\xE9l\xE9kin\xE9sie"
-  description: "Rappelle le boomerang imm\xE9diatement"
-  icone: {fileID: 0}
+  description: "Touche E : rappelle le boomerang en vol"
+  icone: {fileID: 21300000, guid: f075b7cc048a0efa1b98bb21790052a7, type: 3}
   type: 0
   couleur: {r: 0.6, g: 0, b: 1, a: 1}
   cooldown: 3

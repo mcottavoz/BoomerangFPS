@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Livres de sorts BoomerangFPS</title>
+<meta name="claude:search" content="Bibliothèque 3D de huit grimoires low-poly pour un jeu de boomerang : feu, explosif, glace, multi, télékinésie, bouclier, inversion et lenteur. On choisit un livre, il s'ouvre et montre son emblème, et on voit le boomerang transformé par le sort. Ambiance étagère en bois sur fond prune.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2b1636;--ink:#fff3dd;--mut:#d3b9cf;--or:#ffc247;--bois:#6b3a24}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,select{font:inherit;min-height:44px;border-radius:12px;border:2px solid #573469;background:#3c2149;color:var(--ink);padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--or)}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#scene{position:relative;background:#3a1f48}
+#vue{width:100%;height:min(66vh,640px);min-height:380px;display:block;touch-action:pan-y}
+#tete{position:absolute;left:max(20px,calc(50% - 620px));top:18px;pointer-events:none}
+h1{margin:0;font-size:clamp(30px,5vw,48px);line-height:1.05}
+#tete p{margin:4px 0 0;color:var(--mut)}
+#load{position:absolute;inset:0;display:grid;place-items:center}
+#bande{background:var(--bois)}
+#bande div{max-width:1240px;margin:0 auto;padding:12px 20px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+#bande button{display:grid;justify-items:center;gap:2px;padding:8px 4px;background:#4a2617;border-color:#8a5236;font-size:14px;line-height:1.2;align-content:start}
+#bande button[aria-pressed=true]{background:var(--or);border-color:var(--or);color:#3a1c08;font-weight:500}
+#bande img{width:52px;height:52px}
+@media(max-width:760px){#bande div{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<div id="scene"><canvas id="vue" aria-label="Livres de sorts en 3D"></canvas><div id="tete"><h1>Livres de sorts</h1><p>Clique sur un livre pour l'ouvrir.</p></div><div id="load">Chargement…</div></div>
+<div id="bande"><div id="choix"></div></div>
+<style>
+#fiche{max-width:1240px;margin:0 auto;padding:24px 20px 44px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px;align-items:start}
+#fiche h2{margin:0;font-size:32px;line-height:1.1}
+#fiche p{margin:8px 0 0;max-width:60ch}
+#fiche .m{color:var(--mut)}
+.act{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.act label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+@media(max-width:760px){#fiche{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div id="fiche"><div><h2 id="nom"></h2><p id="desc"></p><p class="m" id="look"></p></div>
+  <div class="act"><button id="ouvrir">Ouvrir</button><button id="tous">Voir les huit</button><label>Boomerang<select id="boom"></select></label></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="vue.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),{r:R,cam}=Vue.rendu($('vue'),34);const S=new THREE.Scene();
+const COURT={Telekinesie:'Télékinésie'};
+const LOOK=['Cuir rouge, flammes sur la tranche et allumette en marque-page.','Couverture noire à coins orange, mèche allumée sur le dessus.','Couverture bleu glacier, cristaux aux coins et stalactites en dessous.','Couverture turquoise bordée d’or, petits boomerangs en orbite.','Couverture violette, œil central et anneau en orbite.','Reliure bleue à coins d’acier, créneaux sur le dessus.','Couverture magenta à cornes, enchaînée et cadenassée.','Vieux cuir vert, champignons et escargot, enchaîné et cadenassé.'];
+S.add(new THREE.HemisphereLight(0xffe9cf,0x4a2a5c,.9));const sun=new THREE.DirectionalLight(0xfff1dc,1.2);sun.position.set(2,4,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.02;Object.assign(sun.shadow.camera,{left:-3.4,right:3.4,top:2.6,bottom:-2.6,far:14});S.add(sun);
+const bois=new THREE.MeshStandardMaterial({color:new THREE.Color(0x7a4529).convertSRGBToLinear(),roughness:.9}),fond=new THREE.Mesh(new THREE.PlaneGeometry(40,20),new THREE.MeshStandardMaterial({color:new THREE.Color(0x3a1f48).convertSRGBToLinear(),roughness:1}));fond.position.z=-.75;fond.receiveShadow=true;S.add(fond);
+const etag=[-.62,.62].map(y=>{const m=new THREE.Mesh(new THREE.BoxGeometry(1,.09,.62),bois);m.position.set(0,y-.56,-.18);m.receiveShadow=m.castShadow=true;S.add(m);return m});
+const L=[];let choisi=-1,boom=null,b0=0,bi=5,t=0;const vise={p:new THREE.Vector3(0,.1,5.6),c:new THREE.Vector3()},reg=new THREE.Vector3();
+const etroit=()=>cam.aspect<1.05;
+function ranger(){const c=etroit()?2:4,n=8/c;L.forEach((l,i)=>{const x=(i%c-(c-1)/2)*1.12,y=((n-1)/2-Math.floor(i/c))*1.24;l.base=new THREE.Vector3(x,y,0)});etag.forEach((e,i)=>{e.scale.x=c*1.12+.5;e.position.y=(i-.5)*1.24-.52;});if(choisi<0)ensemble()}
+function ensemble(){const c=etroit()?2:4,h=8/c*1.24+.3,w=c*1.12+.5,f=Math.tan(17*Math.PI/180)*2,d=Math.max(h/f,w/f/cam.aspect);vise.p.set(0,.2,d+.5);vise.c.set(0,etroit()?.25:.16,0)}
+async function mettreBoom(){const n=++b0,s=SPELLS[choisi]?.a;if(boom){S.remove(boom);boom=null}if(!s)return;const b=await Vue.boomerang(BOOMS[bi][0],[s]);if(n!==b0)return;b.scale.setScalar(1.5);const g=new THREE.Group();b.rotation.x=1.15;g.add(b);S.add(g);boom=g;boom.userData.b=b}
+function choisir(i,ouvre=true){L.forEach((l,k)=>{if(k!==i&&l.ouvert){l.a.jouer('Flotte',.25);l.ouvert=false}});choisi=i;document.querySelectorAll('#choix button').forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+  if(i<0){$('nom').textContent='Huit livres, huit sorts';$('desc').textContent='Les six bonus ont une sangle de cuir. Les deux malus sont enchaînés et cadenassés : on les reconnaît de loin.';$('look').textContent='';ensemble()}
+  else{const s=SPELLS[i];$('nom').textContent=s.nom;$('desc').textContent=s.d;$('look').textContent=LOOK[i];if(ouvre)basculer(true)}
+  $('ouvrir').disabled=i<0;mettreBoom()}
+function basculer(o){const l=L[choisi];l.ouvert=o;l.a.jouer(o?'Ouvre':'Flotte',o?.05:.3);l.t0=t;$('ouvrir').textContent=o?'Refermer':'Ouvrir'}
+$('choix').innerHTML=SPELLS.map(s=>`<button aria-pressed="false"><img data-i="${s.f}" alt="">${COURT[s.f]||s.f}</button>`).join('');
+$('choix').onclick=e=>{const b=e.target.closest('button');if(b&&L.length)choisir([...$('choix').children].indexOf(b))};
+$('ouvrir').onclick=()=>choisi>=0&&basculer(!L[choisi].ouvert);$('tous').onclick=()=>L.length&&choisir(-1);
+$('boom').innerHTML=BOOMS.map((b,i)=>`<option value="${i}">${b[1]}</option>`).join('');$('boom').value=bi;$('boom').onchange=e=>{bi=+e.target.value;mettreBoom()};
+const ray=new THREE.Raycaster();$('vue').addEventListener('click',e=>{const b=$('vue').getBoundingClientRect();ray.setFromCamera({x:(e.clientX-b.x)/b.width*2-1,y:1-(e.clientY-b.y)/b.height*2},cam);let m=-1,d=1e9;L.forEach((l,i)=>{const h=ray.ray.distanceToPoint(l.g.position);if(h<.5&&h<d){d=h;m=i}});if(m>=0)m===choisi?basculer(!L[m].ouvert):choisir(m)});
+const w=new THREE.Vector3();
+function image(dt){t+=dt;const k=1-Math.exp(-dt*6);
+  L.forEach((l,i)=>{const s=i===choisi;w.copy(l.base);if(s)w.set(0,0,1);l.g.position.lerp(w,k);const e=choisi<0||s?1:.0001;l.g.scale.setScalar(l.g.scale.x+(e-l.g.scale.x)*k);l.g.visible=l.g.scale.x>.02;const r=s?(l.ouvert?-.15:Math.sin(t*.8)*.5):Math.sin(t*.7+i)*.16;l.g.rotation.y+=(r-l.g.rotation.y)*k;l.a.mixer.update(dt);
+    // L'animation "Ouvre" finit en éclats : on la fige livre ouvert, avant la disparition
+    if(l.ouvert){const a=l.a.actions.Ouvre;if(a.time>.62){a.time=.62;a.paused=true}}});
+  etag.forEach(e=>{e.visible=choisi<0&&!etroit()});
+  if(choisi>=0){const et=etroit(),x=boom&&!et?.42:-.22,y=boom&&et?-.42:.04;vise.p.set(x,y,et?6.4:4.1);vise.c.set(x,y,1);if(boom){boom.position.set(et?-.1:1.28,et?-1.05:.02,1.2);boom.userData.b.rotation.y=t*1.1}}
+  cam.position.lerp(vise.p,k);reg.lerp(vise.c,k);cam.lookAt(reg);R.render(S,cam)}
+let av=0;const boucle=h=>{requestAnimationFrame(boucle);if(window.__stop)return;const dt=Math.min(.05,(h-av)/1000||0);av=h;image(dt)};
+window.__dbg={image,choisir,L};
+Vue.paquet('livres',n=>{$('load').textContent=`Chargement… ${(n/1048576).toFixed(1)} Mo`});Vue.paquet('boomerangs');
+document.querySelectorAll('[data-i]').forEach(async i=>{i.src=await Vue.image('Icone_'+i.dataset.i)});
+Promise.all(SPELLS.map(async s=>{const m=await Vue.modele('Livre_'+s.f),g=new THREE.Group(),a=Vue.animer(m);g.add(m.scene);a.jouer('Flotte',0);a.mixer.update(Math.random()*4);return{g,a,ouvert:false,base:new THREE.Vector3()}})).then(l=>{L.push(...l);ranger();L.forEach(x=>{x.g.position.copy(x.base);S.add(x.g)});ensemble();cam.position.copy(vise.p);reg.copy(vise.c);choisir(-1);$('load').remove();const obs=new ResizeObserver(ranger);obs.observe($('vue'));requestAnimationFrame(boucle)}).catch(e=>{$('load').textContent='Erreur : '+e.message});
+}
+</script>
+</body>
+</html>

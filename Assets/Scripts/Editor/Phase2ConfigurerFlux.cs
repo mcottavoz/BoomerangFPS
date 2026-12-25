@@ -473,7 +473,7 @@ namespace BoomerangFPS.EditorTools
             if (avertissements.Count > 0)
                 texte += "\nÀ vérifier :\n• " + string.Join("\n• ", avertissements);
 
-            Debug.Log(texte);
+            Journal.Log(texte);
             foreach (string a in avertissements) Debug.LogWarning("[Phase 2] " + a);
             EditorUtility.DisplayDialog("BoomerangFPS", texte, "OK");
         }

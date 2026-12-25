@@ -17,6 +17,13 @@ namespace BoomerangFPS.Game
         private const string ClePseudo = "Pseudo";
         private const string CleCouleur = "Couleur";
         private const string CleAdresse = "DerniereAdresse";
+        private const string ClePersonnage = "Personnage";
+        private const string CleBoomerang = "Boomerang";
+        private const string CleVariante = "Variante";
+        private const string CleTenue = "Tenue";
+        private const string CleMusique = "VolumeMusique";
+        private const string CleSecousses = "Secousses";
+        private const string CleImages = "ImagesMax";
 
         public const int LongueurMaxPseudo = 16;
 
@@ -35,6 +42,13 @@ namespace BoomerangFPS.Game
         {
             get => PlayerPrefs.GetFloat(CleVolume, 1f);
             set { PlayerPrefs.SetFloat(CleVolume, Mathf.Clamp01(value)); AudioListener.volume = Mathf.Clamp01(value); }
+        }
+
+        /// <summary>Volume de la musique seule (le volume général s'applique par-dessus).</summary>
+        public static float VolumeMusique
+        {
+            get => PlayerPrefs.GetFloat(CleMusique, 0.6f);
+            set => PlayerPrefs.SetFloat(CleMusique, Mathf.Clamp01(value));
         }
 
         public static float Sensibilite
@@ -66,6 +80,28 @@ namespace BoomerangFPS.Game
             set { PlayerPrefs.SetInt(ClePleinEcran, value ? 1 : 0); Screen.fullScreen = value; }
         }
 
+        /// <summary>Secousses de la caméra (à couper si elles gênent).</summary>
+        public static bool Secousses
+        {
+            get => PlayerPrefs.GetInt(CleSecousses, 1) == 1;
+            set => PlayerPrefs.SetInt(CleSecousses, value ? 1 : 0);
+        }
+
+        /// <summary>Limites d'images par seconde proposées (0 = sans limite).</summary>
+        public static readonly int[] LimitesImages = { 60, 90, 120, 144, 240, 0 };
+
+        /// <summary>
+        /// Limite d'images par seconde. Sans limite, la carte graphique tourne à fond pour rien : chaleur,
+        /// ventilateurs, et à-coups quand elle doit ralentir. Une cadence régulière est plus agréable.
+        /// </summary>
+        public static int ImagesMax
+        {
+            get => PlayerPrefs.GetInt(CleImages, 144);
+            set { PlayerPrefs.SetInt(CleImages, value); AppliquerImagesMax(); }
+        }
+
+        private static void AppliquerImagesMax() => Application.targetFrameRate = ImagesMax > 0 ? ImagesMax : -1;
+
         public static string Pseudo
         {
             get
@@ -73,7 +109,7 @@ namespace BoomerangFPS.Game
                 string p = PlayerPrefs.GetString(ClePseudo, "");
                 if (string.IsNullOrWhiteSpace(p))
                 {
-                    p = "Joueur" + Random.Range(100, 1000);
+                    p = NettoyerPseudo(Network.SteamBoomerang.MonNom ?? "Joueur" + Random.Range(100, 1000));
                     PlayerPrefs.SetString(ClePseudo, p);
                 }
                 return p;
@@ -85,6 +121,37 @@ namespace BoomerangFPS.Game
         {
             get => Mathf.Clamp(PlayerPrefs.GetInt(CleCouleur, 0), 0, Palette.Length - 1);
             set => PlayerPrefs.SetInt(CleCouleur, Mathf.Clamp(value, 0, Palette.Length - 1));
+        }
+
+        /// <summary>Personnage choisi (index dans CataloguePersonnages). Nova par défaut.</summary>
+        public static int Personnage
+        {
+            get => CataloguePersonnages.Borner(PlayerPrefs.GetInt(ClePersonnage, CataloguePersonnages.ParDefaut));
+            set => PlayerPrefs.SetInt(ClePersonnage, CataloguePersonnages.Borner(value));
+        }
+
+        /// <summary>Look complet. Le boomerang est celui du personnage tant qu'on n'en a pas choisi un autre.</summary>
+        public static Look Look
+        {
+            get
+            {
+                int perso = Personnage;
+                return Look.DepuisCode(new Look
+                {
+                    personnage = perso,
+                    boomerang = CataloguePersonnages.Borner(PlayerPrefs.GetInt(CleBoomerang, perso)),
+                    variante = Mathf.Clamp(PlayerPrefs.GetInt(CleVariante, 0), 0, CataloguePersonnages.NombreVariantes - 1),
+                    tenue = Mathf.Clamp(PlayerPrefs.GetInt(CleTenue, 0), 0, CataloguePersonnages.Tenues.Length - 1),
+                }.Code);
+            }
+            set
+            {
+                value = Look.DepuisCode(value.Code);
+                PlayerPrefs.SetInt(ClePersonnage, value.personnage);
+                PlayerPrefs.SetInt(CleBoomerang, value.boomerang);
+                PlayerPrefs.SetInt(CleVariante, value.variante);
+                PlayerPrefs.SetInt(CleTenue, value.tenue);
+            }
         }
 
         public static string DerniereAdresse
@@ -108,6 +175,7 @@ namespace BoomerangFPS.Game
         {
             AudioListener.volume = Volume;
             QualitySettings.SetQualityLevel(Qualite, true);
+            AppliquerImagesMax();
 #if !UNITY_EDITOR
             Screen.fullScreen = PleinEcran; // dans l'éditeur, on ne touche pas à la fenêtre Game
 #endif

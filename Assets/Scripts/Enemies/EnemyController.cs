@@ -82,7 +82,7 @@ namespace BoomerangFPS
 
         private void SurMort()
         {
-            Debug.Log($"🤖 {gameObject.name} a été éliminé !");
+            Journal.Log($"🤖 {gameObject.name} a été éliminé !");
             // TODO plus tard : score, spawn de loot, effets visuels...
         }
     }

@@ -1,7 +1,7 @@
 # BoomerangFPS — Audit et roadmap
 
 Document de référence issu de la session du 2026-11-29.
-Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
+Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks installé (voir `STEAM.md`).
 
 ---
 
@@ -14,10 +14,34 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks n'est pas encore installé.
 | 2. Flux de jeu | Configurée dans Unity (outil passé le 2026-11-30), **parcours complet à tester** |
 | 3. HUD complet | Outil passé le 2026-11-30, **à tester en jeu** |
 | 4. Arènes | Codée (compile sans erreur), **à générer et tester dans Unity** |
+| Steam | Codé (compile hors Unity), **à tester à 2 PC** : `STEAM.md` |
+| Programme Windows en ligne | **En téléchargement**, essayé à deux sous Windows : `EN_LIGNE.md` |
+| Combat et performances | Codé (compile hors Unity), **à tester et mesurer dans Unity** |
+| Contenu visuel et sonore | Codé (compile hors Unity), **à tester dans Unity** |
 | 5 à 7 | À faire |
 
+### Combat et performances (2026-12-24)
+Parade, esquive, rattrapage parfait, recul, renvoi de boomerang, bugs de sorts corrigés, et nettoyage des calculs faits à chaque image.
+Règles, gains et points à vérifier dans Unity : `COMBAT_ET_PERFORMANCES.md`.
+
+### Contenu visuel et sonore (2026-12-24)
+**Écrit sans Unity : le C# compile contre des API simulées, rien n'a encore été lancé dans l'éditeur.**
+
+**À faire dans Unity :**
+1. Ouvrir le projet, laisser glTFast s'installer et les .glb s'importer. La Console ne doit pas avoir d'erreur rouge.
+2. **BoomerangFPS → Configurer le projet** : crée les scènes Le Jardin, Le Temple gelé et Le Marché (les anciennes sont gardées).
+   Puis **BoomerangFPS → Vérifier le projet** : contrôle les modèles, animations, sons, prefabs, calques et scènes sans rien modifier.
+   S'il manque quelque chose, la liste est dans la Console et déjà copiée dans le presse-papiers.
+3. Menu → Jouer : changer de personnage, couleurs, tenue, boomerang, puis Solo dans Le Jardin.
+4. Vérifier : bras à la première personne, livres, icônes du HUD, sons, sens des arènes (décor et murs invisibles alignés).
+5. Test à 2 : l'autre joueur voit le bon look, les accessoires des sorts et l'animation étourdi.
+
+**Ce qui a été fait :** 6 personnages (14 animations, 7 expressions, 2 variantes de couleur), 10 tenues, bras FPS, boomerang au choix
+et transformé par les sorts, 8 livres et 8 icônes, 43 sons et musiques, 28 nouvelles pièces de décor, 3 arènes décorées.
+Détails : `PERSONNAGES.md`, `LIVRES_ET_SONS.md`, `KIT_DECOR.md`.
+
 ### Phase 4 : arènes (2026-11-30)
-**À faire dans Unity :** Ctrl+R, puis **BoomerangFPS → Configurer le projet (Phases 2-4 : menu, lobby, arènes, HUD)**. Les 3 arènes sont générées si elles n'existent pas encore. **BoomerangFPS → Régénérer les 3 arènes** les refait de zéro, et efface les retouches faites à la main.
+**À faire dans Unity :** Ctrl+R, puis **BoomerangFPS → Configurer le projet (Phases 2-4 : menu, lobby, arènes, HUD)**. Les 3 arènes sont générées si elles n'existent pas encore. **BoomerangFPS → Régénérer toutes les arènes** les refait de zéro, et efface les retouches faites à la main.
 
 **Ce qui a été fait**
 - **Pièges synchronisés sans réseau :**

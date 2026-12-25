@@ -17,7 +17,7 @@ namespace BoomerangFPS.Network
     /// </summary>
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-100)] // avant les scripts de contrôle
-    public class JoueurReseau : NetworkBehaviour
+    public partial class JoueurReseau : NetworkBehaviour
     {
         /// <summary>Le joueur contrôlé sur ce PC (null tant qu'il n'est pas apparu).</summary>
         public static JoueurReseau Local { get; private set; }
@@ -36,11 +36,14 @@ namespace BoomerangFPS.Network
         // Le joueur est recréé à chaque changement de scène : son PC renvoie son profil à chaque fois.
         [SyncVar(hook = nameof(OnPseudoChange))] private string pseudo = "Joueur";
         [SyncVar(hook = nameof(OnCouleurChange))] private int couleurIndex = 0;
+        [SyncVar(hook = nameof(OnLookChange))] private int codeLook = Game.Look.ParDefaut.Code;
         [SyncVar] private int kills;
         [SyncVar] private int morts;
 
         public string Pseudo => pseudo;
         public int CouleurIndex => couleurIndex;
+        /// <summary>Personnage, boomerang, couleurs et tenue choisis (visuel seulement).</summary>
+        public Game.Look Look => Reseau.EnLigne ? Game.Look.DepuisCode(codeLook) : Game.ParametresJeu.Look; // hors réseau : choix local
         public Color Couleur => Game.ParametresJeu.Palette[Mathf.Clamp(couleurIndex, 0, Game.ParametresJeu.Palette.Length - 1)];
         public int Kills => kills;
         public int Morts => morts;
@@ -48,9 +51,15 @@ namespace BoomerangFPS.Network
         /// <summary>Déclenché sur ce PC quand le pseudo ou la couleur d'un joueur change.</summary>
         public static event Action<JoueurReseau> SurProfilChange;
 
+        private ApparencePersonnage apparence;
+
         private void Awake()
         {
             health = GetComponent<Health>();
+            // Le modèle du personnage choisi remplace les cubes (rien à configurer dans le prefab)
+            apparence = GetComponent<ApparencePersonnage>();
+            if (apparence == null) apparence = gameObject.AddComponent<ApparencePersonnage>();
+            if (GetComponent<Combat.CombatJoueur>() == null) gameObject.AddComponent<Combat.CombatJoueur>();
         }
 
         private void OnEnable() => Tous.Add(this);
@@ -63,29 +72,55 @@ namespace BoomerangFPS.Network
             MasquerTetePourMaCamera();
             AppliquerFov();
 
-            // Envoie mon profil (pseudo, couleur) au serveur, qui le diffuse à tous
+            // Envoie mon profil (pseudo, couleur, look) au serveur, qui le diffuse à tous
             if (Reseau.EnLigne)
-                CmdDefinirProfil(Game.ParametresJeu.Pseudo, Game.ParametresJeu.Couleur);
+                CmdDefinirProfil(Game.ParametresJeu.Pseudo, Game.ParametresJeu.Couleur, Game.ParametresJeu.Look.Code);
+            apparence.MajVue(true);
+            StartCoroutine(Game.CataloguePersonnages.Precharger());
 
             SurJoueurLocalPret?.Invoke(this);
         }
 
-        public override void OnStartClient() => AppliquerCouleur();
+        public override void OnStartClient()
+        {
+            AppliquerCouleur();
+            apparence.Appliquer(Game.Look.DepuisCode(codeLook));
+        }
 
         [Command]
-        private void CmdDefinirProfil(string nouveauPseudo, int nouvelleCouleur)
+        private void CmdDefinirProfil(string nouveauPseudo, int nouvelleCouleur, int nouveauLook)
         {
             // Le serveur ne fait pas confiance au client : il nettoie les valeurs
-            pseudo = Game.ParametresJeu.NettoyerPseudo(nouveauPseudo);
+            pseudo = PseudoLibre(Game.ParametresJeu.NettoyerPseudo(nouveauPseudo));
             couleurIndex = Mathf.Clamp(nouvelleCouleur, 0, Game.ParametresJeu.Palette.Length - 1);
+            codeLook = Game.Look.DepuisCode(nouveauLook).Code; // corrige les numéros impossibles
             name = $"Player [{pseudo}]";
         }
 
+        /// <summary>Deux joueurs du même nom : « Joueur » puis « Joueur 2 ». Le fil des éliminations et la victoire s'affichent par nom.</summary>
+        private string PseudoLibre(string voulu)
+        {
+            string essai = voulu;
+            for (int n = 2; n < 20 && Tous.Exists(j => j != null && j != this && j.pseudo == essai); n++) essai = $"{voulu} {n}";
+            return essai;
+        }
+
         // ─── Score (serveur) ───
-        public void AjouterKill() { if (Reseau.AAutorite(this)) kills++; }
+        public void AjouterKill()
+        {
+            if (!Reseau.AAutorite(this)) return;
+            kills++;
+            if (health != null) health.Soigner(Combat.ReglesCombat.SoinParElimination); // récompense l'attaque
+        }
         public void AjouterMort() { if (Reseau.AAutorite(this)) morts++; }
 
         private void OnPseudoChange(string ancien, string nouveau) => SurProfilChange?.Invoke(this);
+
+        private void OnLookChange(int ancien, int nouveau)
+        {
+            apparence.Appliquer(Game.Look.DepuisCode(nouveau));
+            SurProfilChange?.Invoke(this);
+        }
 
         private void OnCouleurChange(int ancien, int nouveau)
         {
@@ -122,6 +157,7 @@ namespace BoomerangFPS.Network
         [ServerCallback]
         private void Update()
         {
+            MajEtatsCombat();
             if (Time.time < prochainPing || netIdentity == null || connectionToClient == null) return;
             prochainPing = Time.time + 1f;
             pingMs = Mathf.RoundToInt((float)(connectionToClient.rtt * 1000.0));
@@ -178,7 +214,11 @@ namespace BoomerangFPS.Network
             if (Reseau.EstControleIci(this))
             {
                 // Hors réseau, OnStartLocalPlayer n'est jamais appelé
-                if (!Reseau.EnLigne) { MasquerTetePourMaCamera(); AppliquerFov(); }
+                if (!Reseau.EnLigne)
+                {
+                    MasquerTetePourMaCamera(); AppliquerFov();
+                    apparence.Appliquer(Game.ParametresJeu.Look);
+                }
                 return;
             }
             DesactiverComposantsLocaux();
@@ -235,7 +275,16 @@ namespace BoomerangFPS.Network
                 TargetRalentir(multiplicateur, duree);
             else
                 AppliquerRalentissement(multiplicateur, duree);
+
+            // Gelé sur place : tout le monde le voit étourdi
+            if (multiplicateur <= 0f)
+            {
+                if (Reseau.EnLigne && isServer) RpcEtourdi(duree);
+                else apparence.JouerEtourdi(duree);
+            }
         }
+
+        [ClientRpc] private void RpcEtourdi(float duree) => apparence.JouerEtourdi(duree);
 
         // Concept Mirror : une [TargetRpc] s'exécute uniquement chez le propriétaire de l'objet.
         [TargetRpc]
@@ -248,6 +297,15 @@ namespace BoomerangFPS.Network
         {
             var mouvement = GetComponent<PlayerMovement>();
             if (mouvement != null) mouvement.Ralentir(multiplicateur, duree);
+        }
+
+        /// <summary>Joueur avec le plus d'éliminations (à égalité : celui qui est mort le moins). Sans allocation : appelé souvent.</summary>
+        public static JoueurReseau EnTete()
+        {
+            JoueurReseau tete = null;
+            foreach (JoueurReseau j in Tous)
+                if (j != null && (tete == null || j.kills > tete.kills || (j.kills == tete.kills && j.morts < tete.morts))) tete = j;
+            return tete;
         }
 
         /// <summary>Joueur vivant le plus proche d'une position (null s'il n'y en a aucun).</summary>

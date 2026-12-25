@@ -40,7 +40,7 @@ namespace BoomerangFPS.Spells
         {
             if (!EstPret)
             {
-                Debug.Log($"⏳ {nomSpell} en cooldown ({RatioCooldown:P0})");
+                Journal.Log($"⏳ {nomSpell} en cooldown ({RatioCooldown:P0})");
                 return;
             }
 

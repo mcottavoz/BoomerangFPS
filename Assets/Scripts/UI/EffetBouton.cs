@@ -34,9 +34,9 @@ namespace BoomerangFPS.UI
             Appliquer();
         }
 
-        public void OnPointerEnter(PointerEventData e) => survol = true;
+        public void OnPointerEnter(PointerEventData e) { survol = true; Game.SonsJeu.Jouer2D("UISurvol", 0.4f); }
         public void OnPointerExit(PointerEventData e) { survol = false; appui = false; }
-        public void OnPointerDown(PointerEventData e) => appui = true;
+        public void OnPointerDown(PointerEventData e) { appui = true; Game.SonsJeu.Jouer2D("UIClic", 0.6f); }
         public void OnPointerUp(PointerEventData e) => appui = false;
 
         private void Update()

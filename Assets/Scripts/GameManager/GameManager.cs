@@ -96,7 +96,7 @@ namespace BoomerangFPS.Game
             if (!Reseau.AAutorite() || !GereLesManches) return; // manches : serveur, et solo uniquement
 
             killsJoueur++;
-            Debug.Log($"🎯 Kill ! {killsJoueur}/{killsPourGagner}");
+            Journal.Log($"🎯 Kill ! {killsJoueur}/{killsPourGagner}");
 
             surKill?.Invoke(killsJoueur, killsPourGagner);
 
@@ -125,12 +125,12 @@ namespace BoomerangFPS.Game
             if (joueurGagne)
             {
                 mancheJoueur++;
-                Debug.Log($"🏆 Joueur gagne la manche ! ({mancheJoueur}/{manchesPourGagner})");
+                Journal.Log($"🏆 Joueur gagne la manche ! ({mancheJoueur}/{manchesPourGagner})");
             }
             else
             {
                 mancheEnnemi++;
-                Debug.Log($"💀 Ennemi gagne la manche ! ({mancheEnnemi}/{manchesPourGagner})");
+                Journal.Log($"💀 Ennemi gagne la manche ! ({mancheEnnemi}/{manchesPourGagner})");
             }
 
             surManche?.Invoke(mancheActuelle, mancheJoueur, mancheEnnemi);
@@ -173,7 +173,7 @@ namespace BoomerangFPS.Game
         {
             partieEnCours = false;
 
-            Debug.Log(joueurGagne
+            Journal.Log(joueurGagne
                 ? "🏆 VICTOIRE !"
                 : "💀 DÉFAITE !");
 
@@ -224,7 +224,7 @@ namespace BoomerangFPS.Game
                 if (launcher != null) launcher.enabled = !enPause;
             }
 
-            Debug.Log(enPause ? "⏸️ Pause" : "▶️ Reprise");
+            Journal.Log(enPause ? "⏸️ Pause" : "▶️ Reprise");
         }
 
         public void Quitter()

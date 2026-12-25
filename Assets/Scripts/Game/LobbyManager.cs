@@ -82,7 +82,7 @@ namespace BoomerangFPS.Game
             {
                 MapData choix = enTete[Random.Range(0, enTete.Count)];
                 lancementEnCours = true;
-                Debug.Log($"🚀 Départ pour {choix.nomAffiche} ({joueurs.Count} joueur(s))");
+                Journal.Log($"🚀 Départ pour {choix.nomAffiche} ({joueurs.Count} joueur(s))");
                 NetworkManager.singleton.ServerChangeScene(choix.scene);
             }
         }

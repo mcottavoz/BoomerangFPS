@@ -3,23 +3,24 @@ using BoomerangFPS.Boomerang;
 
 namespace BoomerangFPS.Spells
 {
+    /// <summary>
+    /// Tant qu'on possède ce spell, la touche pouvoir (E) rappelle le boomerang en plein vol, plus vite que d'habitude.
+    /// (Avant, il ne servait que si le boomerang était déjà en vol au moment de ramasser le livre.)
+    /// </summary>
     [CreateAssetMenu(menuName = "BoomerangFPS/Spells/Télékinésie")]
     public class SpellTelekinesie : SpellBase
     {
-        public override void Activer(GameObject joueur)
+        public override void Activer(GameObject joueur) => Regler(joueur, true);
+
+        public override void Desactiver(GameObject joueur)
         {
-            BoomerangLauncher launcher = joueur.GetComponent<BoomerangLauncher>();
-            if (launcher == null) return;
+            base.Desactiver(joueur);
+            Regler(joueur, false);
+        }
 
-            if (!launcher.BoomerangEnVol)
-            {
-                Debug.Log("⚡ Aucun boomerang en vol !");
-                dernierUtilisation = -999f; // rembourse le cooldown
-                return;
-            }
-
-            launcher.RappelerBoomerang();
-            Debug.Log("⚡ Boomerang rappelé !");
+        private static void Regler(GameObject joueur, bool possible)
+        {
+            if (joueur.TryGetComponent(out BoomerangLauncher lanceur)) lanceur.RappelPossible = possible;
         }
     }
 }

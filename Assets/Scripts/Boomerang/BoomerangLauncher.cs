@@ -1,6 +1,7 @@
 using Mirror;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using BoomerangFPS.Combat;
 using BoomerangFPS.Network;
 using BoomerangFPS.Player;
 
@@ -56,6 +57,12 @@ namespace BoomerangFPS.Boomerang
         private float derniereAction = -999f;
         private bool appuiEnCours = false;
         private float debutAppui = 0f;
+        private float dernierAppui = -999f;          // pour le rattrapage parfait
+        private float finBonusParfait = -999f;       // jusque-là, le prochain lancer part à pleine charge
+        private float finMemoire = -999f;            // lancer relâché trop tôt : il part dès le retour du boomerang
+        private float ratioMemoire;
+        private bool appuiValable, volAvant;
+        private float prochaineMelee, prochainLancer; // serveur : cadence maximale (un client modifié ne peut pas spammer)
 
         // ─── État serveur ───
         private BoomerangProjectile boomerangEnVol = null;
@@ -86,6 +93,19 @@ namespace BoomerangFPS.Boomerang
         // ─── Propriétés publiques ───
         public bool BoomerangEnVol => boomerangsEnVol > 0;
 
+        /// <summary>
+        /// Le boomerang a-t-il quitté la main, à l'écran ? Vrai dès mon clic (image prédite), alors que BoomerangEnVol
+        /// attend la réponse du serveur.
+        /// </summary>
+        public bool EnVolAffiche => boomerangsEnVol > 0 || (prediction != null && prediction.Actif);
+        private BoomerangPredit prediction;
+
+        /// <summary>Rattrapage parfait réussi : le prochain lancer est chargé d'office.</summary>
+        public bool BonusParfait => Time.time < finBonusParfait;
+
+        /// <summary>Télékinésie : le boomerang peut être rappelé (serveur).</summary>
+        public bool RappelPossible { get; set; }
+
         // Événement déclenché au lancer (utilisé pour les animations), sur tous les PC
         public System.Action surLancer;
 
@@ -93,7 +113,8 @@ namespace BoomerangFPS.Boomerang
         {
             get
             {
-                if (!appuiEnCours) return 0f;
+                if (!appuiEnCours || EnVolAffiche) return 0f;
+                if (BonusParfait) return 1f;
                 float duree = Time.time - debutAppui;
                 if (duree < seuilTapVsCharge) return 0f;
                 return Mathf.Clamp01((duree - seuilTapVsCharge) / dureeChargeMax);
@@ -144,8 +165,42 @@ namespace BoomerangFPS.Boomerang
 
         private void Update()
         {
-            if (animateurVisuel != null)
-                animateurVisuel.MajCharge(RatioCharge);
+            // Serveur : le boomerang a disparu sans revenir (détruit par autre chose) : on le rend, sinon plus aucun lancer possible
+            if (boomerangsEnVol > 0 && boomerangEnVol == null && Reseau.AAutorite(this)) AuBoomerangRecupere();
+
+            bool enVol = EnVolAffiche;
+            if (volAvant && !enVol && Reseau.EstControleIci(this)) SurRetourEnMain();
+            volAvant = enVol;
+        }
+
+        /// <summary>Le boomerang vient de revenir dans ma main (PC du joueur).</summary>
+        private void SurRetourEnMain()
+        {
+            // Clic juste avant le retour : rattrapage parfait
+            if (appuiValable && Time.time - dernierAppui <= ReglesCombat.FenetreParfaite)
+            {
+                finBonusParfait = Time.time + ReglesCombat.DureeBonusParfait;
+                appuiEnCours = false; // ce clic a servi à rattraper : le suivant lancera
+                Game.SonsJeu.Jouer2D("RattraperParfait", 0.8f);
+                Game.EvenementsJeu.SignalerCombat("Rattrapage parfait !", new Color(1f, 0.85f, 0.2f));
+            }
+            // La charge commencée pendant le vol ne compte qu'à partir de maintenant
+            if (appuiEnCours) debutAppui = Mathf.Max(debutAppui, Time.time - seuilTapVsCharge);
+
+            if (Time.time < finMemoire)
+            {
+                finMemoire = -999f;
+                derniereAction = Time.time;
+                DemanderLancer(BonusParfait ? 1f : ratioMemoire);
+                finBonusParfait = -999f;
+            }
+        }
+
+        /// <summary>La parade interrompt la charge en cours.</summary>
+        public void AnnulerCharge()
+        {
+            appuiEnCours = false;
+            finMemoire = -999f;
         }
 
         // ─────────────────────────────────────────────────────────
@@ -154,6 +209,8 @@ namespace BoomerangFPS.Boomerang
 
         private void AuDebutAppui(InputAction.CallbackContext ctx)
         {
+            appuiValable = Time.time - dernierAppui > 0.45f; // cliquer sans arrêt ne donne pas de rattrapage parfait
+            dernierAppui = Time.time;
             if (Time.time - derniereAction < delaiEntreActions) return;
             appuiEnCours = true;
             debutAppui = Time.time;
@@ -165,16 +222,26 @@ namespace BoomerangFPS.Boomerang
 
             float dureeAppui = Time.time - debutAppui;
 
-            if (dureeAppui < seuilTapVsCharge)
+            if (BonusParfait && !EnVolAffiche)
+            {
+                // Bonus de rattrapage : même un clic court lance à pleine puissance
+                appuiEnCours = false;
+                finBonusParfait = -999f;
+                DemanderLancer(1f);
+            }
+            else if (dureeAppui < seuilTapVsCharge)
             {
                 appuiEnCours = false;
-                DemanderMelee();
+                // Un clic pour rattraper le boomerang ne doit pas partir en coup de poing
+                if (!EnVolAffiche || !RetourImminent()) DemanderMelee();
             }
             else
             {
-                if (BoomerangEnVol)
+                if (EnVolAffiche)
                 {
-                    Debug.Log("Boomerang déjà en vol !");
+                    // Relâché un peu trop tôt : on s'en souvient un instant
+                    finMemoire = Time.time + ReglesCombat.MemoireLancer;
+                    ratioMemoire = Mathf.Clamp01((dureeAppui - seuilTapVsCharge) / dureeChargeMax) * 0.5f;
                     appuiEnCours = false;
                     return;
                 }
@@ -190,6 +257,32 @@ namespace BoomerangFPS.Boomerang
         // ─────────────────────────────────────────────────────────
         //  2. DEMANDES AU SERVEUR
         // ─────────────────────────────────────────────────────────
+
+        /// <summary>Mon boomerang est-il sur le point d'arriver dans ma main ?</summary>
+        private bool RetourImminent()
+        {
+            foreach (BoomerangProjectile b in BoomerangProjectile.Actifs)
+                if (b.NetIdLanceur == netId && (b.transform.position - transform.position).sqrMagnitude < 64f) return true;
+            return false;
+        }
+
+        /// <summary>Touche pouvoir : rappelle le boomerang si la télékinésie est active.</summary>
+        public void DemanderRappel()
+        {
+            if (!BoomerangEnVol) return;
+            if (Reseau.EnLigne) CmdRappeler(); else ExecuterRappel();
+        }
+
+        [Command] private void CmdRappeler() => ExecuterRappel();
+
+        private void ExecuterRappel()
+        {
+            if (!RappelPossible || boomerangEnVol == null) return;
+            boomerangEnVol.Rappeler();
+            if (Reseau.EnLigne) RpcRappel(); else Game.SonsJeu.Jouer("Telekinesie", transform.position);
+        }
+
+        [ClientRpc] private void RpcRappel() => Game.SonsJeu.Jouer("Telekinesie", transform.position);
 
         private void DemanderMelee()
         {
@@ -216,16 +309,56 @@ namespace BoomerangFPS.Boomerang
                              + pointDeLancement.right * offsetLancement.x
                              + pointDeLancement.up * offsetLancement.y
                              + pointDeLancement.forward * offsetLancement.z;
-            Vector3 direction = pointDeLancement.forward;
+            Vector3 direction = ViserLeCentre(position);
 
-            if (Reseau.EnLigne) CmdLancer(position, direction, ratioCharge);
+            if (Reseau.EnLigne)
+            {
+                if (!isServer) Predire(position, direction, ratioCharge);
+                CmdLancer(position, direction, ratioCharge);
+            }
             else ExecuterLancer(position, direction, ratioCharge);
         }
+
+        /// <summary>Client : fait partir une image du boomerang sans attendre le serveur (voir BoomerangPredit).</summary>
+        private void Predire(Vector3 position, Vector3 direction, float ratioCharge)
+        {
+            if (!TryGetComponent(out JoueurReseau moi)) return;
+            if (prediction == null) prediction = gameObject.AddComponent<BoomerangPredit>();
+
+            // Mêmes règles que ExecuterLancer sur le serveur
+            var sorts = Spells.SortsVisuels.Aucun;
+            if (TryGetComponent(out Spells.SpellManager spells))
+            {
+                sorts = Spells.VisuelsSpells.Accessoires(spells.SpellsActifs);
+                foreach (Spells.SpellBase s in spells.SpellsActifs)
+                    if (s is Spells.SpellInversion) { direction = -direction; break; }
+            }
+            prediction.Lancer(prefabBoomerang, moi.Look.boomerang, sorts, position, direction, Mathf.Lerp(forceMin, forceMax, ratioCharge));
+        }
+
+        /// <summary>
+        /// Le boomerang part de la main, à droite de la caméra : tiré tout droit, il passait à côté du viseur.
+        /// On cherche ce que vise vraiment le centre de l'écran, et on lance vers ce point.
+        /// </summary>
+        private Vector3 ViserLeCentre(Vector3 depart)
+        {
+            Vector3 origine = pointDeLancement.position, avant = pointDeLancement.forward;
+            const float portee = 25f, minimum = 3f; // trop près, l'angle deviendrait absurde
+            float distance = portee;
+            int n = Physics.RaycastNonAlloc(origine, avant, tamponVisee, portee, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                if (tamponVisee[i].distance < distance && !tamponVisee[i].transform.IsChildOf(transform)) distance = tamponVisee[i].distance;
+            return (origine + avant * Mathf.Max(distance, minimum) - depart).normalized;
+        }
+
+        private static readonly RaycastHit[] tamponVisee = new RaycastHit[16];
 
         // Concept Mirror : une [Command] est appelée par le client propriétaire et s'exécute sur le SERVEUR.
         [Command]
         private void CmdMelee(Vector3 origine, Vector3 direction)
         {
+            if (Time.time < prochaineMelee) return;
+            prochaineMelee = Time.time + delaiEntreActions * 0.8f;
             ExecuterMelee(origine, direction);
             RpcAnimationSwing();
         }
@@ -246,13 +379,14 @@ namespace BoomerangFPS.Boomerang
 
         private void JouerAnimationSwing()
         {
-            if (animateurVisuel != null) animateurVisuel.JouerSwing();
+            ApparencePersonnage apparence = GetComponent<ApparencePersonnage>();
+            if (apparence != null) apparence.JouerMelee();
         }
 
         private void JouerAnimationLancer()
         {
-            PersonnageVisuelAnimator anim = GetComponentInChildren<PersonnageVisuelAnimator>();
-            if (anim != null) anim.JouerLancer();
+            ApparencePersonnage apparence = GetComponent<ApparencePersonnage>();
+            if (apparence != null) apparence.JouerLancer();
             surLancer?.Invoke();
         }
 
@@ -269,24 +403,47 @@ namespace BoomerangFPS.Boomerang
 
         private void ExecuterMelee(Vector3 origine, Vector3 direction)
         {
+            if (TryGetComponent(out Health vie) && !vie.EstEnVie) return;
             origine = ValiderPoint(origine);
             direction = direction.sqrMagnitude > 0.001f ? direction.normalized : transform.forward;
-            Debug.DrawRay(origine, direction * porteeMelee, Color.red, 0.5f);
 
-            if (Physics.Raycast(origine, direction, out RaycastHit hit, porteeMelee, layersMelee))
+            JoueurReseau moi = GetComponent<JoueurReseau>();
+            if (moi != null) moi.SurAttaque();
+
+            // Un coup a une épaisseur (SphereCast), et la portée compense le chemin que la cible a fait
+            // pendant le trajet du message : ce que le joueur touche sur son écran doit compter
+            float latence = connectionToClient != null && !isLocalPlayer ? Mathf.Min((float)connectionToClient.rtt, ReglesCombat.ToleranceLatence) : 0f;
+            float portee = porteeMelee + latence * 6f;
+            Vector3 depart = origine - direction * ReglesCombat.RayonMelee;
+            int n = Physics.SphereCastNonAlloc(depart, ReglesCombat.RayonMelee, direction, tamponVisee, portee, layersMelee, QueryTriggerInteraction.Ignore);
+
+            Health cible = null;
+            float plusPres = float.MaxValue;
+            for (int i = 0; i < n; i++)
             {
-                IDamageable cible = hit.collider.GetComponent<IDamageable>();
-                if (cible != null && cible.EstEnVie && hit.collider.gameObject != gameObject
-                    && !hit.collider.transform.IsChildOf(transform))
-                    cible.RecevoirDegats(degatsMelee, gameObject);
+                RaycastHit h = tamponVisee[i];
+                if (h.distance >= plusPres || h.transform.IsChildOf(transform)) continue;
+                plusPres = h.distance;
+                cible = h.collider.GetComponentInParent<Health>(); // null si c'est un mur : il arrête le coup
             }
+            if (cible == null || !cible.EstEnVie) return;
+
+            float avant = cible.PvActuels;
+            cible.RecevoirDegats(degatsMelee, gameObject);
+            if (cible.PvActuels < avant) cible.Repousser(transform.position, ReglesCombat.ReculMelee, 2f);
         }
 
         /// <returns>Vrai si le boomerang a bien été lancé.</returns>
         private bool ExecuterLancer(Vector3 position, Vector3 direction, float ratioCharge)
         {
             if (prefabBoomerang == null) return false;
+            if (Time.time < prochainLancer) return false;
+            if (TryGetComponent(out Health vie) && !vie.EstEnVie) return false; // un ordre parti juste avant de mourir
             if (BoomerangEnVol) return false; // déjà en vol : le serveur a le dernier mot
+
+            prochainLancer = Time.time + delaiEntreActions * 0.8f;
+            JoueurReseau lanceurReseau = GetComponent<JoueurReseau>();
+            if (lanceurReseau != null) lanceurReseau.SurAttaque();
 
             position = ValiderPoint(position);
             direction = direction.sqrMagnitude > 0.001f ? direction.normalized : transform.forward;
@@ -295,20 +452,24 @@ namespace BoomerangFPS.Boomerang
             float multiplicateurForce = Mathf.Lerp(forceMin, forceMax, ratioCharge);
 
             // Direction inversée si le spell d'inversion est actif
-            if (ProchainLancerInverse) direction = -direction;
-            ProchainLancerInverse = false; // consomme le one-shot
+            if (ProchainLancerInverse)
+            {
+                direction = -direction;
+                ProchainLancerInverse = false; // ne sert qu'une fois : la case du sort se libère
+                if (TryGetComponent(out Spells.SpellManager spells)) spells.Consommer<Spells.SpellInversion>();
+            }
 
             // Spawn UN SEUL boomerang principal (il se divisera lui-même à la distance max si multi actif)
-            SpawnerUnBoomerang(position, direction, multiplicateurForce, true);
+            SpawnerUnBoomerang(position, direction, multiplicateurForce, true, Mathf.Lerp(ReglesCombat.DegatsChargeMin, ReglesCombat.DegatsChargeMax, ratioCharge));
 
-            Debug.Log($"🪃 Lancer (charge {ratioCharge:P0}, multi={SpellMultiActif}, feu={SpellFeuActif}, explosif={SpellExplosifActif})");
+            Journal.Log($"🪃 Lancer (charge {ratioCharge:P0}, multi={SpellMultiActif}, feu={SpellFeuActif}, explosif={SpellExplosifActif})");
             return true;
         }
 
         /// <summary>
         /// Spawn UN boomerang, lui applique tous les spells actifs, puis le fait apparaître chez tous.
         /// </summary>
-        private void SpawnerUnBoomerang(Vector3 position, Vector3 direction, float force, bool estPrincipal)
+        private void SpawnerUnBoomerang(Vector3 position, Vector3 direction, float force, bool estPrincipal, float degats = 1f)
         {
             GameObject go = Instantiate(prefabBoomerang, position, Quaternion.LookRotation(direction));
             BoomerangProjectile proj = go.GetComponent<BoomerangProjectile>();
@@ -318,6 +479,8 @@ namespace BoomerangFPS.Boomerang
                 Destroy(go);
                 return;
             }
+
+            proj.MultiplicateurDegats = degats;
 
             // Configure les spells AVANT de lancer
             if (SpellFeuActif)
@@ -343,6 +506,10 @@ namespace BoomerangFPS.Boomerang
                 multiplicateurForce: force,
                 callbackRecuperation: estPrincipal ? AuBoomerangRecupere : AuBoomerangSecondaireRecupere
             );
+
+            // Apparence : le boomerang du personnage qui lance (les clients refont la même chose dans OnStartClient)
+            JoueurReseau joueur = GetComponent<JoueurReseau>();
+            if (joueur != null) ApparenceBoomerang.Appliquer(go, joueur.Look.boomerang);
 
             // Les SyncVars du boomerang sont remplies : on peut l'envoyer aux clients
             Reseau.Publier(go);
@@ -397,7 +564,7 @@ namespace BoomerangFPS.Boomerang
             feuDuree = duree;
             feuPrefab = prefabPatch;
             feuFlammesPrefab = prefabFlammes;
-            Debug.Log("🔥 Mode FEU activé sur les futurs boomerangs !");
+            Journal.Log("🔥 Mode FEU activé sur les futurs boomerangs !");
         }
 
         /// <summary>Active le mode explosif.</summary>
@@ -407,7 +574,7 @@ namespace BoomerangFPS.Boomerang
             explosifRayon = rayon;
             explosifDegats = degats;
             explosifPrefab = prefab;
-            Debug.Log("💥 Mode EXPLOSIF activé !");
+            Journal.Log("💥 Mode EXPLOSIF activé !");
         }
 
         /// <summary>Active le mode glace.</summary>
@@ -416,7 +583,7 @@ namespace BoomerangFPS.Boomerang
             SpellGlaceActif = true;
             glaceDuree = duree;
             glacePrefab = prefab;
-            Debug.Log("❄️ Mode GLACE activé !");
+            Journal.Log("❄️ Mode GLACE activé !");
         }
 
         /// <summary>Active le mode multi-boomerang.</summary>
@@ -425,31 +592,21 @@ namespace BoomerangFPS.Boomerang
             SpellMultiActif = true;
             multiNombre = nombre;
             multiAngle = angle;
-            Debug.Log($"🌀 Mode MULTI activé ({nombre} boomerangs) !");
+            Journal.Log($"🌀 Mode MULTI activé ({nombre} boomerangs) !");
         }
 
         /// <summary>Active le mode chaotique.</summary>
         public void ActiverModeChaotique()
         {
             SpellChaotiqueActif = true;
-            Debug.Log("🔄 Mode CHAOTIQUE activé !");
+            Journal.Log("🔄 Mode CHAOTIQUE activé !");
         }
 
         /// <summary>Inverse le PROCHAIN lancer (one-shot).</summary>
         public void ActiverInversionProchainLancer()
         {
             ProchainLancerInverse = true;
-            Debug.Log("🎯 Prochain lancer INVERSÉ !");
-        }
-
-        /// <summary>Rappelle immédiatement le boomerang en vol.</summary>
-        public void RappelerBoomerang()
-        {
-            if (boomerangEnVol != null)
-            {
-                boomerangEnVol.BasculerEnRetourPublic();
-                Debug.Log("⚡ Boomerang rappelé !");
-            }
+            Journal.Log("🎯 Prochain lancer INVERSÉ !");
         }
 
         /// <summary>Désactive le mode feu.</summary>
@@ -459,6 +616,9 @@ namespace BoomerangFPS.Boomerang
             feuPrefab = null;
             feuFlammesPrefab = null;
         }
+
+        public void DesactiverModeExplosif() => SpellExplosifActif = false;
+        public void DesactiverModeMulti() => SpellMultiActif = false;
 
         /// <summary>Désactive le mode glace.</summary>
         public void DesactiverModeGlace()

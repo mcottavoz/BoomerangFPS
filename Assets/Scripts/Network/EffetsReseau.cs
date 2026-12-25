@@ -58,7 +58,57 @@ namespace BoomerangFPS.Network
             if (NetworkServer.active && dejaSignales.Add(prefab))
                 Debug.LogWarning($"[EffetsReseau] '{prefab.name}' n'est pas dans 'Prefabs Effets' du NetworkManager : seul le serveur le verra.");
 
-            Object.Instantiate(prefab, position, rotation);
+            Creer(prefab, position, rotation);
+        }
+
+        /// <summary>Crée l'effet sur ce PC, avec son bruit.</summary>
+        private static void Creer(GameObject prefab, Vector3 position, Quaternion rotation)
+        {
+            Sortir(prefab, position, rotation);
+            if (prefab.name.Contains("Explosion"))
+            {
+                Game.SonsJeu.Jouer("Explosion", position);
+                Combat.SecousseCamera.Autour(position, 14f, 0.8f);
+            }
+            else if (prefab.name.Contains("Rebond")) Game.SonsJeu.Jouer("Rebond", position, 0.8f);
+        }
+
+        // ─── Réserve d'effets : on réutilise les anciens au lieu de créer et détruire sans arrêt ───
+        private const int MaximumParEffet = 12;
+        private static readonly Dictionary<GameObject, List<ParticleSystem>> reserve = new Dictionary<GameObject, List<ParticleSystem>>();
+
+        private static void Sortir(GameObject prefab, Vector3 position, Quaternion rotation)
+        {
+            if (!reserve.TryGetValue(prefab, out List<ParticleSystem> liste)) reserve[prefab] = liste = new List<ParticleSystem>();
+
+            ParticleSystem libre = null;
+            for (int i = liste.Count - 1; i >= 0; i--)
+            {
+                if (liste[i] == null) liste.RemoveAt(i);                       // détruit avec l'ancienne scène
+                else if (!liste[i].gameObject.activeSelf) libre = liste[i];    // terminé : réutilisable
+            }
+
+            if (libre == null && liste.Count >= MaximumParEffet)
+            {
+                libre = liste[0]; // tous occupés : on reprend le premier
+                liste.RemoveAt(0);
+                liste.Add(libre);
+                libre.gameObject.SetActive(false);
+            }
+
+            if (libre == null)
+            {
+                GameObject go = Object.Instantiate(prefab, position, rotation);
+                if (!go.TryGetComponent(out ParticleSystem p)) return; // effet sans particules : cycle de vie normal
+                ParticleSystem.MainModule main = p.main;
+                main.stopAction = ParticleSystemStopAction.Disable; // le prefab dit "Destroy" : ici il retourne en réserve
+                liste.Add(p);
+                return;
+            }
+
+            libre.transform.SetPositionAndRotation(position, rotation);
+            libre.gameObject.SetActive(true);
+            libre.Play(true);
         }
 
         /// <summary>Réception côté client.</summary>
@@ -66,7 +116,7 @@ namespace BoomerangFPS.Network
         {
             GameObject prefab = ParIndex(message.index);
             if (prefab != null)
-                Object.Instantiate(prefab, message.position, message.rotation);
+                Creer(prefab, message.position, message.rotation);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -74,6 +124,7 @@ namespace BoomerangFPS.Network
         {
             catalogue.Clear();
             dejaSignales.Clear();
+            reserve.Clear();
         }
     }
 }

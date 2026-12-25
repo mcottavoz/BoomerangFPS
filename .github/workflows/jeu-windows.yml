@@ -1,0 +1,50 @@
+name: Jeu Windows
+# Fabrique l'installateur, l'essaie pour de vrai (installation, puis deux joueurs sur le serveur), et ne le met en téléchargement que si tout marche.
+on:
+  push:
+    branches: [personnages-jouables, main]
+    paths: ['Jeu/**', 'Serveur/public/**', '.github/workflows/jeu-windows.yml']
+permissions:
+  contents: write
+concurrency: { group: jeu-windows, cancel-in-progress: true }
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "Jeu\nServeur\n" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+        working-directory: Jeu
+      - run: npm run exe
+        working-directory: Jeu
+      - name: Installer comme un joueur
+        shell: pwsh
+        run: |
+          Start-Process Jeu\sortie\BoomerangFPS-Installation.exe -ArgumentList '/S' -Wait
+          Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter BoomerangFPS.exe | Select-Object -ExpandProperty FullName
+      - name: Deux joueurs sur le vrai serveur
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter BoomerangFPS.exe | Select-Object -First 1).FullName
+          $p = Start-Process $exe -ArgumentList "--essai=$pwd\essai" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); Write-Error 'bloqué' }
+          Get-Content essai\resultat.json
+          if (-not (Get-Content essai\resultat.json | ConvertFrom-Json).ok) { exit 1 }
+      - name: Garder le résultat de l'essai
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p essai && echo "${{ job.status }} ${{ github.sha }}" > essai/etat.txt
+          gh release view essai-windows >/dev/null 2>&1 || gh release create essai-windows --prerelease --target "$GITHUB_SHA" --title "Contrôle automatique" --notes "Captures du dernier essai automatique sous Windows. Ce n'est pas le jeu."
+          gh release upload essai-windows essai/* --clobber
+      - name: Mettre en téléchargement
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          printf 'Télécharge **BoomerangFPS-Installation.exe**, ouvre-le, et le jeu se lance.\n\nWindows peut afficher « Windows a protégé votre ordinateur » : clique sur « Informations complémentaires », puis « Exécuter quand même ».\n\nPour jouer ensemble : En ligne, puis Créer un salon, et envoie le code de 4 lettres.\n' > notes.md
+          gh release view jeu >/dev/null 2>&1 || gh release create jeu --latest --target "$GITHUB_SHA" --title "BoomerangFPS pour Windows" --notes-file notes.md
+          gh release edit jeu --notes-file notes.md
+          gh release upload jeu Jeu/sortie/BoomerangFPS-Installation.exe --clobber
