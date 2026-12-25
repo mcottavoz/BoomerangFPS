@@ -454,7 +454,7 @@ $('arenes').onclick = e => { const b = e.target.closest('button'); if (b && net)
 $('persos').onclick = e => { const b = e.target.closest('button'); if (!b || +b.dataset.p === look.perso) return; look.perso = +b.dataset.p; look.boom = look.perso; look.variante = 0; majMenu(); equiper(); net?.monLook(); };
 for (const k of ['variante', 'tenue', 'boom']) $(k).onchange = e => { look[k] = +e.target.value; majMenu(); equiper(); net?.monLook(); };
 // ─── En ligne ───
-const GESTES = ['Idle', 'Course', 'Saut', 'Chute', 'Lancer', 'Rattrape', 'Melee', 'Parade', 'Esquive', 'Touche', 'Etourdi', 'Mort', 'Victoire', 'Danse'], horl = () => performance.now() / 1000;
+const GESTES = ['Idle', 'Course', 'Saut', 'Chute', 'Lancer', 'Rattrape', 'Melee', 'Parade', 'Esquive', 'Touche', 'Etourdi', 'Mort', 'Victoire', 'Danse'], horl = () => performance.now() / 1000, VERSION = 1; // à augmenter (ici et dans serveur.js) quand les messages changent
 // Contact annoncé à celui qui est visé : c'est lui qui sait s'il a paré ou esquivé
 function reclamer(c, deg, par, v = null) { if (c.mort || c.absent) return; dire({ k: 'c', q: c.id, par: idDe(par), deg, p: v3(v ? v.p : posDe(par)), ...(v ? { v: v.id, d: dir3(v.dir), a: v.a } : {}) }); }
 function subir(m) {
@@ -511,7 +511,7 @@ async function peupler(entites) { const l = liste(entites); for (const c of [...
 // Entrer dans la partie : à la demande du joueur, ou tout seul quand l'hôte lance
 function entrer(neuf) { enCours = joue = true; $('menu').hidden = true; $('fin').hidden = true; $('hud').hidden = false; $('doigts').hidden = !tactile; $('touches').hidden = tactile; verrou(); if (neuf) message(`Premier à ${but()} K.-O. !`, tactile ? 'Garde le bouton Lancer appuyé' : document.pointerLockElement ? 'Garde le clic gauche appuyé, puis relâche' : 'Clique pour viser', '#fff'); majMenu(); }
 function connecter(premier) {
-  let file = [premier]; const n = net = { id: null, etat: 'salon', cfg: { arene: look.arene, niveau: look.niveau, but: look.but }, joueurs: [], hote: null, chef: null, nVol: Math.floor(Math.random() * 1e5), rtt: 9, mesure: -99, essais: 0, code: premier.code || '', dernierE: 0, dernierP: 0, scores: {},
+  let file = [premier]; const n = net = { id: null, etat: 'salon', cfg: { arene: look.arene, niveau: look.niveau, but: look.but }, joueurs: [], hote: null, chef: null, debut: horl(), nVol: Math.floor(Math.random() * 1e5), rtt: 9, mesure: -99, essais: 0, code: premier.code || '', dernierE: 0, dernierP: 0, scores: {},
     t: () => horl() + (n.dec || 0), dire(m) { const t = JSON.stringify(m); if (n.ws?.readyState === 1) n.ws.send(t); },
     adopter(c) { const d = c.humain || n.chef !== n.id; if (c.distant && !d) { const { x, y, z } = c.g.position, p = c.pv; if (!c.mort) { remettre(c, [x, y, z]); c.pv = p || 100; } else c.mort = temps + 2; } c.distant = d; },
     regler(x) { if (n.hote === n.id && n.etat !== 'match') n.dire({ k: 'regler', cfg: { ...n.cfg, ...x } }); },
@@ -535,21 +535,24 @@ function connecter(premier) {
       n.dire({ k: 'e', l });
     } };
   const ouvrir = () => {
-    const ws = n.ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/salons'); ws.onopen = () => { ws.send(JSON.stringify(file.shift() || { k: 'rejoindre', code: n.code, jeton: n.jeton, pseudo: look.pseudo, look: monLook() })); if (document.hidden) n.dire({ k: 'absent', v: true }); $('avis').textContent = ''; };
+    const ws = n.ws = new WebSocket((window.JEU || location.origin.replace(/^http/, 'ws')) + '/salons'); ws.onopen = () => { ws.send(JSON.stringify(file.shift() || { v: VERSION, k: 'rejoindre', code: n.code, jeton: n.jeton, pseudo: look.pseudo, look: monLook() })); if (document.hidden) n.dire({ k: 'absent', v: true }); $('avis').textContent = ''; };
     ws.onmessage = e => { if (net !== n || n.ws !== ws) return; let m; try { m = JSON.parse(e.data); } catch { return; } if (Object.hasOwn(RECUS, m.k)) RECUS[m.k](m); };
-    ws.onclose = () => { if (net !== n || n.ws !== ws) return; if (!n.jeton || ++n.essais > 8) { quitterSalon(); $('avis').textContent = n.jeton ? 'Connexion perdue.' : 'Le serveur ne répond pas. Réessaie dans une minute.'; return; } $('avis').textContent = 'Connexion coupée, nouvel essai…'; if (joue) message('Connexion coupée', 'Nouvel essai…', '#ff8a7a'); setTimeout(() => net === n && ouvrir(), 400 * n.essais); };
+    ws.onclose = () => { if (net !== n || n.ws !== ws) return; if (!n.jeton && horl() - n.debut < 90) { $('avis').textContent = 'Le serveur se réveille… (une minute au plus)'; setTimeout(() => net === n && ouvrir(), 2000); return; } if (!n.jeton || ++n.essais > 8) { quitterSalon(); $('avis').textContent = n.jeton ? 'Connexion perdue.' : 'Le serveur ne répond pas. Réessaie dans une minute.'; return; } $('avis').textContent = 'Connexion coupée, nouvel essai…'; if (joue) message('Connexion coupée', 'Nouvel essai…', '#ff8a7a'); setTimeout(() => net === n && ouvrir(), 400 * n.essais); };
   };
   ouvrir(); majMenu();
 }
 const monLook = () => ({ perso: look.perso, variante: look.variante, tenue: look.tenue, boom: look.boom });
 function quitterSalon() { const n = net; if (!n) return; n.dire({ k: 'quitter' }); net = null; try { n.ws?.close(); } catch {} try { sessionStorage.removeItem('salon'); history.replaceState(null, '', location.pathname); } catch {} enCours = false; montrerMenu(); charger(look.arene); }
 document.addEventListener('visibilitychange', () => { if (!net) return; dire({ k: 'absent', v: document.hidden }); if (!document.hidden && enCours && !fini && !P.mort) placer(); });
-const lirePseudo = () => { look.pseudo = $('pseudo').value.trim().slice(0, 14); memoriser(); ouvrirSon(); $('avis').textContent = 'Connexion… (jusqu’à une minute si le serveur dormait)'; return { pseudo: look.pseudo, look: monLook() }; };
+const lirePseudo = () => { look.pseudo = $('pseudo').value.trim().slice(0, 14); memoriser(); ouvrirSon(); $('avis').textContent = 'Connexion…'; return { pseudo: look.pseudo, look: monLook() }; };
 $('ou').onclick = e => { const b = e.target.closest('button'); if (!b || net) return; look.enLigne = b.dataset.o === '1'; $('avis').textContent = ''; majMenu(); };
-$('creer').onclick = () => { if (!net) connecter({ k: 'creer', ...lirePseudo(), cfg: { arene: look.arene, niveau: look.niveau, but: look.but } }); };
-$('rejoindre').onsubmit = e => { e.preventDefault(); const c = $('saisie').value.trim().toUpperCase(); if (net) return; if (c.length !== 4) { $('avis').textContent = 'Le code fait 4 lettres.'; $('saisie').focus(); return; } connecter({ k: 'rejoindre', code: c, ...lirePseudo() }); };
+$('creer').onclick = () => { if (!net) connecter({ v: VERSION, k: 'creer', ...lirePseudo(), cfg: { arene: look.arene, niveau: look.niveau, but: look.but } }); };
+$('rejoindre').onsubmit = e => { e.preventDefault(); const c = $('saisie').value.trim().toUpperCase(); if (net) return; if (c.length !== 4) { $('avis').textContent = 'Le code fait 4 lettres.'; $('saisie').focus(); return; } connecter({ v: VERSION, k: 'rejoindre', code: c, ...lirePseudo() }); };
 $('quitter').onclick = quitterSalon;
-$('lien').onclick = async () => { const u = location.origin + location.pathname + '?salon=' + net.code; try { await navigator.clipboard.writeText(u); $('lien').textContent = 'Lien copié'; } catch { $('lien').textContent = u; } setTimeout(() => { $('lien').textContent = 'Copier le lien'; }, 2500); };
+$('lien').onclick = async () => { const u = window.JEU ? net.code : location.origin + location.pathname + '?salon=' + net.code; try { await navigator.clipboard.writeText(u); $('lien').textContent = window.JEU ? 'Code copié' : 'Lien copié'; } catch { $('lien').textContent = u; } setTimeout(nomLien, 2500); };
+const nomLien = () => { $('lien').textContent = window.JEU ? 'Copier le code' : 'Copier le lien'; }; nomLien();
+// Programme Windows : bouton pour fermer, et réveil du serveur dès l'ouverture
+if (window.JEU) { $('sortir').hidden = false; $('sortir').onclick = () => window.close(); fetch(window.JEU.replace(/^ws/, 'http') + '/sante', { mode: 'no-cors' }).catch(() => {}); }
 $('pseudo').value = look.pseudo || ''; $('ou').hidden = !window.SALONS;
 { const c = new URLSearchParams(location.search).get('salon'); if (window.SALONS && c) { look.enLigne = true; $('saisie').value = c.slice(0, 4).toUpperCase(); } }
 $('aide').textContent = tactile ? 'Rond à gauche pour marcher, glisse à droite pour viser. Appui court sur Lancer : coup au corps à corps.' : 'ZQSD : marcher. Espace : sauter. Clic maintenu : lancer. Clic court : coup au corps à corps. Clic droit : parer. Maj : esquiver. E : rappeler (télékinésie).';
@@ -561,5 +564,5 @@ let mo = [0, 0]; const suivi = k => n => { mo[k] = n; $('go').textContent = `Cha
 Vue.paquet('sons').catch(() => {});
 Promise.all([Vue.paquet('decor', suivi(0)), Vue.paquet('persos', suivi(1))]).then(async () => { for (const s of SPELLS) icones[s.f] = await Vue.image('Icone_' + s.f); if (!net) charger(look.arene); requestAnimationFrame(boucle);
   // Page rechargée en pleine partie : on reprend sa place
-  try { const a = JSON.parse(sessionStorage.getItem('salon')); if (window.SALONS && a?.jeton && !net) { connecter({ k: 'rejoindre', ...a, pseudo: look.pseudo, look: monLook() }); } } catch {} }).catch(e => { $('go').textContent = 'Erreur : ' + e.message; });
+  try { const a = JSON.parse(sessionStorage.getItem('salon')); if (window.SALONS && a?.jeton && !net) { connecter({ v: VERSION, k: 'rejoindre', ...a, pseudo: look.pseudo, look: monLook() }); } } catch {} }).catch(e => { $('go').textContent = 'Erreur : ' + e.message; });
 }

@@ -1,4 +1,5 @@
-// Serveur de l'essai web BoomerangFPS : donne la page, et relie les joueurs d'un même salon.
+// Serveur de BoomerangFPS : relie les joueurs d'un même salon. Le jeu lui-même est un programme (dossier Jeu).
+// Avec PAGE=1, il sert aussi la version navigateur, pratique pour essayer sans rien installer.
 //
 // Qui décide quoi :
 // - chaque joueur calcule SON personnage (déplacement, vie, parade, esquive) ;
@@ -9,6 +10,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 8080, PUBLIC = path.join(__dirname, 'public');
+const VERSION = 1; // la même que dans jeu.js
 const PLACES = 6, SALONS_MAX = 100, ATTENTE_RETOUR = +process.env.ATTENTE_RETOUR || 20000, LIVRE_RETOUR = 9000, NB_SORTS = 8;
 const ARENES = { Jardin: 0, Temple: 0, Marche: 0 }, BUTS = [5, 7, 15];
 for (const p of JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(PUBLIC, 'plans.json.gz'))))) ARENES[p.cle] = p.livres.length;
@@ -25,6 +27,7 @@ for (const f of fs.readdirSync(PUBLIC)) {
 const serveur = http.createServer((q, r) => {
   const chemin = q.url.split('?')[0];
   if (chemin === '/sante') return r.end('ok');
+  if (!process.env.PAGE) { r.setHeader('Content-Type', 'text/plain; charset=utf-8'); return r.end('Serveur de BoomerangFPS. Il relie les joueurs, le jeu se lance depuis ton PC.'); }
   const f = fichiers[chemin === '/' ? '/index.html' : chemin];
   if (!f || (q.method !== 'GET' && q.method !== 'HEAD')) { r.statusCode = 404; return r.end('Introuvable'); }
   r.setHeader('Content-Type', f.type); r.setHeader('ETag', f.etag); r.setHeader('Cache-Control', 'no-cache'); r.setHeader('X-Content-Type-Options', 'nosniff');
@@ -118,6 +121,7 @@ function recevoir(ws, m) {
   if (m.k === 'ping') return ws.send(JSON.stringify({ k: 'pong', c: +m.c || 0, t }));
   if (!s) {
     const refus = r => ws.send(JSON.stringify({ k: 'refus', r }));
+    if ((m.k === 'creer' || m.k === 'rejoindre') && m.v !== VERSION) return refus('Ta version du jeu n’est plus à jour : télécharge la dernière.');
     if (m.k === 'creer') { if (salons.size >= SALONS_MAX) return refus('Trop de salons ouverts, réessaie plus tard.'); ws.joueur = new Joueur(ws, m); const n = new Salon(); if (m.cfg) regler(n, m.cfg); return ws.joueur.entrer(n); }
     if (m.k === 'rejoindre') {
       const x = salons.get(String(m.code || '').toUpperCase()); if (!x) return refus('Aucun salon avec ce code.');
@@ -146,7 +150,7 @@ function recevoir(ws, m) {
 }
 function regler(s, c) { if (c && Object.hasOwn(ARENES, c.arene)) s.cfg.arene = c.arene; s.cfg.niveau = entier(c?.niveau, 4, s.cfg.niveau); if (BUTS.includes(c?.but)) s.cfg.but = c.but; }
 
-const wss = new WebSocketServer({ server: serveur, path: '/salons', maxPayload: 8192, perMessageDeflate: false, verifyClient: ({ origin, req }) => { try { return !origin || new URL(origin).host === req.headers.host; } catch { return false; } } });
+const wss = new WebSocketServer({ server: serveur, path: '/salons', maxPayload: 8192, perMessageDeflate: false, verifyClient: ({ origin, req }) => { try { return !origin || origin === 'app://jeu' || new URL(origin).host === req.headers.host; } catch { return false; } } });
 wss.on('connection', ws => {
   ws.vivant = true; ws.jetons = 200; ws.vu = maintenant(); ws.socket?.setNoDelay?.(true); ws._socket?.setNoDelay(true);
   ws.on('pong', () => { ws.vivant = true; }); ws.on('error', () => {});

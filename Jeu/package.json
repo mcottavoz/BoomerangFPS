@@ -1,0 +1,28 @@
+{
+  "name": "boomerangfps",
+  "productName": "BoomerangFPS",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BoomerangFPS, programme Windows",
+  "author": "Maxime Cottavoz",
+  "main": "principal.js",
+  "scripts": {
+    "preparer": "node preparer.js",
+    "start": "node preparer.js && electron .",
+    "exe": "node preparer.js && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "@fontsource/rubik": "5.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "three": "0.147.0"
+  },
+  "build": {
+    "appId": "fr.cottavoz.boomerangfps",
+    "files": ["principal.js", "page/**"],
+    "directories": { "output": "sortie" },
+    "electronLanguages": ["fr", "en-US"],
+    "win": { "icon": "icone.png", "artifactName": "BoomerangFPS-Installation.exe" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": "always", "runAfterFinish": true }
+  }
+}
