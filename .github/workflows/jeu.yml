@@ -50,6 +50,7 @@ jobs:
   mac:
     runs-on: macos-latest
     timeout-minutes: 40
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: "Jeu\nServeur\n" }
@@ -79,4 +80,6 @@ jobs:
           gh release upload essai-windows essai/* --clobber
       - name: Mettre en téléchargement
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release upload jeu Jeu/sortie/BoomerangFPS-Mac.dmg --clobber
+        run: | # Windows écrit parfois au même moment dans la même version : on réessaie
+          for i in 1 2 3 4; do gh release upload jeu Jeu/sortie/BoomerangFPS-Mac.dmg --clobber 2>&1 | tee envoi.txt; [ "${PIPESTATUS[0]}" = 0 ] && exit 0; sleep 20; done
+          cp envoi.txt mac-envoi.txt; gh release upload essai-windows mac-envoi.txt --clobber; exit 1

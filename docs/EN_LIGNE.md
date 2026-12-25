@@ -1,15 +1,16 @@
 # Jouer en ligne
 
-BoomerangFPS existe en programme Windows (dossier `Jeu`), jouable à 6 au maximum, chacun chez soi.
+BoomerangFPS existe en programme Windows et Mac (dossier `Jeu`), jouable à 6 au maximum, chacun chez soi, Windows et Mac mélangés.
 C'est un code séparé du jeu Unity, qui a son propre multijoueur (Mirror et Steam, voir `STEAM.md`).
 
 ## Pour les joueurs
-1. Télécharger `BoomerangFPS-Installation.exe` : https://github.com/mcottavoz/BoomerangFPS/releases/latest
-2. L'ouvrir. Si Windows affiche « Windows a protégé votre ordinateur » : Informations complémentaires, puis Exécuter quand même.
+1. Télécharger le jeu : https://github.com/mcottavoz/BoomerangFPS/releases/latest (`.exe` pour Windows, `.dmg` pour Mac).
+2. Windows : l'ouvrir. Si « Windows a protégé votre ordinateur » s'affiche : Informations complémentaires, puis Exécuter quand même.
+   Mac : l'ouvrir, glisser le jeu dans Applications, le lancer, puis Réglages Système, Confidentialité et sécurité, Ouvrir quand même.
 3. En ligne, puis Créer un salon. Les autres entrent le code de 4 lettres et cliquent sur Rejoindre.
 F11 passe en fenêtre. Pour désinstaller : Paramètres de Windows, Applications.
 
-## Fabriquer le .exe
+## Fabriquer les programmes
 GitHub le fait à chaque envoi qui touche `Jeu` ou `Serveur/public` (`.github/workflows/jeu.yml`) :
 fabrication, installation, partie à deux sur le vrai serveur, puis mise en téléchargement si tout marche.
 Les captures du dernier essai sont dans la version « Contrôle automatique ».

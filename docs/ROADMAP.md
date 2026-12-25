@@ -15,7 +15,7 @@ Unity 6000.4.5f1, Mirror 96.0.1. FizzySteamworks installé (voir `STEAM.md`).
 | 3. HUD complet | Outil passé le 2026-11-30, **à tester en jeu** |
 | 4. Arènes | Codée (compile sans erreur), **à générer et tester dans Unity** |
 | Steam | Codé (compile hors Unity), **à tester à 2 PC** : `STEAM.md` |
-| Programme Windows en ligne | **En téléchargement**, essayé à deux sous Windows : `EN_LIGNE.md` |
+| Programme Windows et Mac en ligne | **En téléchargement**, essayé à deux sous Windows et sous macOS : `EN_LIGNE.md` |
 | Combat et performances | Codé (compile hors Unity), **à tester et mesurer dans Unity** |
 | Contenu visuel et sonore | Codé (compile hors Unity), **à tester dans Unity** |
 | 5 à 7 | À faire |
