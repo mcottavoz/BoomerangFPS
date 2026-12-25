@@ -40,26 +40,41 @@ h1{margin:0;font-size:clamp(34px,6vw,50px);line-height:1.02}
 #go{background:var(--acc);border-color:var(--acc);color:#2a1503;font-weight:700;font-size:20px;min-height:56px}
 #go:disabled{opacity:.75;cursor:progress}
 @media(max-width:600px){#menu{background:#1b1530e6}}
+#carte:not([data-vue=solo]) .v:not(.salon):not(.match):not(.entree),#carte[data-vue=solo] .v:not(.solo),#carte[data-vue=entree] .v:not(.entree),#carte[data-vue=salon] .v:not(.salon),#carte[data-vue=match] .v:not(.match),#ou[hidden]{display:none}
+#carte[data-vue=match] .trois,#carte[data-vue=entree] .trois:has(#sensi){grid-template-columns:1fr 1fr}
+button:disabled{opacity:.6;cursor:default}button[aria-pressed=true]:disabled{opacity:1}
+#ou{display:grid;grid-template-columns:1fr 1fr}#avis{color:#ffe08a!important}#avis:empty{display:none}
+#carte input:not([type=range]){font:inherit;color:var(--ink);background:#2b2247;border:2px solid var(--ligne);border-radius:12px;min-height:48px;padding:0 14px;width:100%}
+#entree{display:grid;gap:12px}#entree label{display:grid;gap:4px;font-size:14px;color:var(--mut)}#creer{background:var(--acc);border-color:var(--acc);color:#2a1503;font-weight:700;min-height:52px}
+#rejoindre{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}#rejoindre button{min-height:48px}#saisie{text-transform:uppercase;letter-spacing:.2em;font-weight:700}
+#salon{display:flex;gap:8px;align-items:center}#salon div{flex:1;line-height:1.1}#salon small{color:var(--mut);font-size:14px}#code{display:block;font-size:34px;letter-spacing:.12em}
+#joueurs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}#joueurs li{display:flex;gap:8px;align-items:center}#joueurs i{flex:none;width:12px;height:12px;border-radius:50%}#joueurs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#joueurs small{color:var(--mut);font-size:14px;white-space:nowrap}
 </style>
 <canvas id="vue" aria-label="Arène en 3D"></canvas>
 <div id="menu"><div id="carte">
   <h1>BoomerangFPS</h1>
-  <p>Un match à six contre l’ordinateur, avec les vrais modèles, sons et arènes du projet.</p>
-  <div class="choix" id="arenes" role="group" aria-label="Arène"></div>
-  <p id="desc"></p>
-  <div class="choix" id="mode" role="group" aria-label="Adversaires"><button data-m="0">Entraînement</button><button data-m="1">Facile</button><button data-m="2">Normal</button><button data-m="3">Difficile</button></div>
-  <div class="choix" id="persos" role="group" aria-label="Personnage"></div>
-  <div class="trois">
+  <p class="v solo">Un match à six contre l’ordinateur, avec les vrais modèles, sons et arènes du projet.</p>
+  <div class="choix v solo entree" id="ou" role="group" aria-label="Façon de jouer" hidden><button data-o="0">Seul</button><button data-o="1">En ligne</button></div>
+  <div class="v salon match" id="salon"><div><small>Code du salon</small><b id="code"></b></div><button id="lien">Copier le lien</button><button id="quitter">Quitter</button></div>
+  <ul class="v salon match" id="joueurs" aria-label="Joueurs du salon"></ul>
+  <div class="v entree" id="entree"><label>Ton pseudo<input id="pseudo" maxlength="14" autocomplete="nickname"></label><button id="creer">Créer un salon</button>
+    <form id="rejoindre"><label>Code reçu<input id="saisie" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button>Rejoindre</button></form></div>
+  <p id="avis" role="status"></p>
+  <div class="choix v solo salon" id="arenes" role="group" aria-label="Arène"></div>
+  <p id="desc" class="v solo salon"></p>
+  <div class="choix v solo salon" id="mode" role="group" aria-label="Adversaires"><button data-m="0">Entraînement</button><button data-m="1">Facile</button><button data-m="2">Normal</button><button data-m="3">Difficile</button></div>
+  <div class="choix v solo salon entree" id="persos" role="group" aria-label="Personnage"></div>
+  <div class="trois v solo salon entree">
     <label>Couleurs<select id="variante"></select></label>
     <label>Tenue<select id="tenue"></select></label>
     <label>Boomerang<select id="boom"></select></label>
   </div>
   <div class="trois">
-    <label>Match en<select id="but"><option value="5">5 K.-O.</option><option value="7">7 K.-O.</option><option value="15">15 K.-O.</option></select></label>
+    <label class="v solo salon">Match en<select id="but"><option value="5">5 K.-O.</option><option value="7">7 K.-O.</option><option value="15">15 K.-O.</option></select></label>
     <label>Sensibilité<input id="sensi" type="range" min=".3" max="2.5" step=".1"></label>
     <label>Volume<input id="volume" type="range" min="0" max="1" step=".05"></label>
   </div>
-  <button id="go" disabled>Chargement…</button>
+  <button id="go" class="v solo salon match" disabled>Chargement…</button>
   <p id="aide"></p>
 </div></div>
 <style>
@@ -73,7 +88,7 @@ h1{margin:0;font-size:clamp(34px,6vw,50px);line-height:1.02}
 #recharges{position:absolute;left:50%;top:calc(50% + 48px);display:flex;gap:12px;transform:translateX(-50%);font-size:13px}
 #recharges div{width:74px;text-align:center;visibility:hidden}#recharges i{display:block;height:5px;border-radius:5px;background:#ffd54a;box-shadow:0 0 0 1px #0007}#je i{background:#7cd3ff!important}
 #coup{position:absolute;left:0;right:0;top:calc(50% - 108px);text-align:center;font-size:30px;font-weight:700;opacity:0;transition:opacity .2s}
-#tab{margin-top:10px;font-size:15px;font-weight:500;line-height:1.45}#tab div{display:flex;gap:7px;align-items:center;width:128px}#tab b{margin-left:auto}#tab .moi,#fil .moi{color:#ffe08a}
+#tab{margin-top:10px;font-size:15px;font-weight:500;line-height:1.45}#tab div{display:flex;gap:7px;align-items:center;width:128px}#tab b{margin-left:auto}#tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tab .moi,#fil .moi{color:#ffe08a}
 #tab i,#rang i{display:inline-block;flex:none;width:11px;height:11px;border-radius:50%;box-shadow:0 0 0 2px #0006}#rang i{margin-right:9px}
 #droite{text-align:right}#fil{font-size:15px;line-height:1.45;margin-top:6px}
 #dir{position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-95px;opacity:0}#dir::after{content:"";position:absolute;left:50%;top:0;margin-left:-32px;border:solid transparent;border-width:0 32px 15px;border-bottom-color:#ff4b3a}
@@ -82,6 +97,7 @@ h1{margin:0;font-size:clamp(34px,6vw,50px);line-height:1.02}
 #fin table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}#fin th{white-space:nowrap;font-weight:400;font-size:14px;color:var(--mut);text-align:right;padding:4px 8px}#fin td{padding:7px 8px;text-align:right;border-top:1px solid var(--ligne)}#fin th:nth-child(2),#fin td:nth-child(2){text-align:left;width:100%}#fin td:nth-child(3){font-weight:700}#rang .moi{background:#ff942933;color:#ffe08a}
 #encore{background:var(--acc);border-color:var(--acc);color:#2a1503;font-weight:700;font-size:20px;min-height:56px;flex:1}
 @media(max-width:760px){#fin{align-items:end;background:linear-gradient(0deg,#1b1530f5 0,#1b1530e0 60%,#1b153000)}#tab div:nth-child(n+4){display:none}#tab,#fil{font-size:13px}#droite{padding-top:88px}}
+#hud.gele{box-shadow:inset 0 0 90px 24px #bfeaffcc}
 #hud.protege{box-shadow:inset 0 0 90px 12px #6cc8ff99}
 #haut{position:absolute;left:16px;right:16px;top:12px;display:flex;justify-content:space-between;gap:12px;font-weight:500}
 #ko{font-size:28px;font-weight:700;line-height:1}
