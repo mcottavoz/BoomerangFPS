@@ -1,20 +1,30 @@
-# Essai web en ligne
+# Jouer en ligne
 
-Version navigateur de BoomerangFPS, jouable à plusieurs (6 au maximum) avec un lien ou un code de 4 lettres.
+BoomerangFPS existe en programme Windows (dossier `Jeu`), jouable à 6 au maximum, chacun chez soi.
 C'est un code séparé du jeu Unity, qui a son propre multijoueur (Mirror et Steam, voir `STEAM.md`).
 
-## Lancer
+## Pour les joueurs
+1. Télécharger `BoomerangFPS-Installation.exe` : https://github.com/mcottavoz/BoomerangFPS/releases/latest
+2. L'ouvrir. Si Windows affiche « Windows a protégé votre ordinateur » : Informations complémentaires, puis Exécuter quand même.
+3. En ligne, puis Créer un salon. Les autres entrent le code de 4 lettres et cliquent sur Rejoindre.
+F11 passe en fenêtre. Pour désinstaller : Paramètres de Windows, Applications.
+
+## Fabriquer le .exe
+GitHub le fait à chaque envoi qui touche `Jeu` ou `Serveur/public` (`.github/workflows/jeu-windows.yml`) :
+fabrication, installation, partie à deux sur le vrai serveur, puis mise en téléchargement si tout marche.
+Les captures du dernier essai sont dans la version « Contrôle automatique ».
+Sur un PC avec Node : `cd Jeu && npm install && npm start`.
+
+## Le serveur
+Il ne contient pas le jeu, il transmet les messages entre joueurs d'un même salon (Render, service `boomerangfps`, gratuit, Francfort).
+Il s'endort quand personne ne joue ; le jeu le réveille en s'ouvrant, compter une minute au plus. Un redémarrage ferme les salons en cours.
 ```
 cd Serveur
 npm install
-npm start        # http://localhost:8080
-npm test         # règles des salons, messages tordus, charge
+npm test             # règles des salons, messages tordus, charge
+PAGE=1 npm start     # version navigateur sur http://localhost:8080, pour essayer vite
 ```
-Sur le même Wi-Fi, les autres ouvrent `http://<IP du PC>:8080`.
-
-## Mettre en ligne (Render)
-Web Service, runtime Node, dossier racine `Serveur`, build `npm ci`, démarrage `npm start`, contrôle de santé `/sante`, région Francfort.
-En gratuit, le serveur s'endort quand personne ne joue : la première ouverture peut prendre une minute. Un redémarrage ferme les salons en cours.
+Quand les messages changent, augmenter `VERSION` dans `serveur.js` et `jeu.js` : les anciennes versions du jeu demandent alors une mise à jour.
 
 ## Qui décide quoi
 | Quoi | Qui |
