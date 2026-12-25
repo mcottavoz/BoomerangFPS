@@ -81,5 +81,6 @@ jobs:
       - name: Mettre en téléchargement
         env: { GH_TOKEN: '${{ github.token }}' }
         run: | # Windows écrit parfois au même moment dans la même version : on réessaie
+          set +e; ls -la Jeu/sortie > mac-sortie.txt 2>&1
           for i in 1 2 3 4; do gh release upload jeu Jeu/sortie/BoomerangFPS-Mac.dmg --clobber 2>&1 | tee envoi.txt; [ "${PIPESTATUS[0]}" = 0 ] && exit 0; sleep 20; done
-          cp envoi.txt mac-envoi.txt; gh release upload essai-windows mac-envoi.txt --clobber; exit 1
+          cat mac-sortie.txt envoi.txt > mac-envoi.txt; gh release upload essai-windows mac-envoi.txt --clobber; exit 1
